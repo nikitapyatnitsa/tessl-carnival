@@ -138,43 +138,181 @@ function scallops(
   }
 }
 
-/** Little triangular flags hanging along a line of screen points. */
+/** House pennants, swallow-tailed, each with a small sigil mark, hanging along a line of screen points. */
 function flags(ctx: Ctx, points: readonly Pt[], t: number, size = 5, phase = 0) {
   let n = 0;
   for (let i = 0; i < points.length - 1; i++) {
     const [x0, y0] = points[i];
     const [x1, y1] = points[i + 1];
     const flutter = Math.sin(t * 4 + i * 0.9 + phase) * 1.2;
-    ctx.fillStyle = palette.bunting[n++ % palette.bunting.length];
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.lineTo((x0 + x1) / 2 + flutter, (y0 + y1) / 2 + size * 1.4);
-    ctx.closePath();
-    ctx.fill();
+    const k = n++ % palette.pennants.length;
+    const color = palette.pennants[k];
+    const tip = size * 1.8;
+    const mx = (x0 + x1) / 2 + flutter;
+    const my = (y0 + y1) / 2 + tip;
+    poly(
+      ctx,
+      [
+        [x0, y0],
+        [x1, y1],
+        [x1 - (x1 - x0) * 0.1 + flutter, y1 + tip],
+        [mx, my - size * 0.6],
+        [x0 + (x1 - x0) * 0.1 + flutter, y0 + tip],
+      ],
+      color,
+    );
+    // The sigil: a white mark on dark cloth, a dark mark on light.
+    oval(
+      ctx,
+      (x0 + x1) / 2 + flutter * 0.5,
+      (y0 + y1) / 2 + size * 0.7,
+      size * 0.3,
+      size * 0.3,
+      k === 1 ? palette.stark : palette.white,
+    );
   }
 }
 
+/** A banner on a spear: a long house banner with a swallow tail. */
 function flag(ctx: Ctx, x: number, y: number, t: number, color: string, size = 1) {
   stroke(
     ctx,
     [
       [x, y],
-      [x, y - 14 * size],
+      [x, y - 16 * size],
     ],
-    palette.metalShade,
+    palette.iron,
     1.2,
+  );
+  poly(
+    ctx,
+    [
+      [x - 1.5 * size, y - 16 * size],
+      [x + 1.5 * size, y - 16 * size],
+      [x, y - 19 * size],
+    ],
+    palette.metal,
   );
   const wave = Math.sin(t * 5 + x * 0.1) * 1.5 * size;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(x, y - 14 * size);
-  ctx.quadraticCurveTo(x + 6 * size, y - 16 * size + wave, x + 12 * size, y - 14 * size);
+  ctx.moveTo(x, y - 15 * size);
+  ctx.quadraticCurveTo(x + 6 * size, y - 16 * size + wave, x + 12 * size, y - 15 * size);
   ctx.lineTo(x + 9 * size, y - 11 * size + wave * 0.5);
-  ctx.lineTo(x + 12 * size, y - 8 * size);
-  ctx.quadraticCurveTo(x + 6 * size, y - 10 * size + wave, x, y - 8 * size);
+  ctx.lineTo(x + 12 * size, y - 6 * size);
+  ctx.quadraticCurveTo(x + 6 * size, y - 8 * size + wave, x, y - 7 * size);
   ctx.closePath();
   ctx.fill();
+  oval(ctx, x + 5 * size, y - 11 * size + wave * 0.6, 1.6 * size, 1.6 * size, palette.white);
+}
+
+/** A flame, flickering with `t`, standing on (x, y). */
+function flame(ctx: Ctx, x: number, y: number, size: number, t: number, seed = 0) {
+  const flick = Math.sin(t * 11 + seed) * 0.15 + Math.sin(t * 17 + seed * 2) * 0.1;
+  const h = size * (1.6 + flick);
+  const sway = Math.sin(t * 7 + seed) * size * 0.2;
+  poly(
+    ctx,
+    [
+      [x - size * 0.6, y],
+      [x + size * 0.6, y],
+      [x + size * 0.3, y - h * 0.5],
+      [x + sway, y - h],
+      [x - size * 0.4, y - h * 0.45],
+    ],
+    palette.ember,
+  );
+  poly(
+    ctx,
+    [
+      [x - size * 0.35, y],
+      [x + size * 0.35, y],
+      [x + size * 0.15, y - h * 0.45],
+      [x + sway * 0.7, y - h * 0.75],
+      [x - size * 0.25, y - h * 0.4],
+    ],
+    palette.fire,
+  );
+  oval(ctx, x, y - size * 0.25, size * 0.18, size * 0.25, palette.gold);
+}
+
+/** A direwolf's head, flat, facing `dir`, in screen pixels. */
+function wolfHead(ctx: Ctx, x: number, y: number, size: number, color: string, dir = 1) {
+  oval(ctx, x, y, size, size * 0.8, color);
+  poly(
+    ctx,
+    [
+      [x - size * 0.8, y - size * 0.3],
+      [x - size * 0.5, y - size * 1.4],
+      [x - size * 0.1, y - size * 0.6],
+    ],
+    color,
+  );
+  poly(
+    ctx,
+    [
+      [x + size * 0.1, y - size * 0.6],
+      [x + size * 0.5, y - size * 1.4],
+      [x + size * 0.8, y - size * 0.3],
+    ],
+    color,
+  );
+  poly(
+    ctx,
+    [
+      [x + dir * size * 0.4, y - size * 0.3],
+      [x + dir * size * 1.6, y + size * 0.2],
+      [x + dir * size * 0.4, y + size * 0.6],
+    ],
+    color,
+  );
+}
+
+/** A small, flat dragon in flight, facing `dir`, its wings beating with `t`. */
+function dragon(ctx: Ctx, x: number, y: number, size: number, dir: number, t: number) {
+  const beat = Math.sin(t * 9) * size * 0.9;
+  // The far wing, then the body, then the near wing.
+  poly(
+    ctx,
+    [
+      [x - dir * size * 0.2, y - size * 0.2],
+      [x - dir * size * 0.6, y - size * 1.2 - beat],
+      [x + dir * size * 0.6, y - size * 0.3],
+    ],
+    palette.dragonShade,
+  );
+  poly(
+    ctx,
+    [
+      [x - dir * size * 1.9, y + size * 0.2],
+      [x - dir * size * 0.6, y - size * 0.15],
+      [x + dir * size * 0.5, y - size * 0.25],
+      [x + dir * size * 1.1, y - size * 0.6],
+      [x + dir * size * 1.6, y - size * 0.45],
+      [x + dir * size * 1.1, y + size * 0.15],
+      [x - dir * size * 0.5, y + size * 0.3],
+    ],
+    palette.dragon,
+  );
+  poly(
+    ctx,
+    [
+      [x - dir * size * 1.9, y + size * 0.2],
+      [x - dir * size * 2.3, y - size * 0.05],
+      [x - dir * size * 2.2, y + size * 0.45],
+    ],
+    palette.dragon,
+  );
+  poly(
+    ctx,
+    [
+      [x - dir * size * 0.4, y - size * 0.1],
+      [x + dir * size * 0.1, y - size * 1.5 + beat],
+      [x + dir * size * 0.5, y - size * 0.2],
+    ],
+    palette.ember,
+  );
+  oval(ctx, x + dir * size * 1.2, y - size * 0.45, size * 0.1, size * 0.1, palette.gold);
 }
 
 /**
@@ -254,11 +392,44 @@ export function groundBounds(map: MidwayMap): Box {
   };
 }
 
-/** The open field round the midway, filling the view from the horizon down. */
+/** How far apart the far mountains stand, in world pixels. */
+const MOUNTAIN_SPACING = 56;
+
+/**
+ * The snowfield round the midway, filling the view from the horizon down,
+ * with snow-capped mountains standing along the horizon.
+ */
 export function drawField(ctx: Ctx, view: Box) {
+  const first = Math.floor(view.left / MOUNTAIN_SPACING) - 1;
+  const last = Math.ceil(view.right / MOUNTAIN_SPACING) + 1;
+  for (let i = first; i <= last; i++) {
+    const peak = i * MOUNTAIN_SPACING + hash(i, 7) * 20;
+    const height = 16 + hash(i, 8) * 30;
+    const half = height * 1.5;
+    poly(
+      ctx,
+      [
+        [peak - half, HORIZON + 1],
+        [peak, HORIZON - height],
+        [peak + half, HORIZON + 1],
+      ],
+      i % 2 ? palette.mountain : palette.mountainShade,
+    );
+    poly(
+      ctx,
+      [
+        [peak - height * 0.45, HORIZON - height * 0.7],
+        [peak, HORIZON - height],
+        [peak + height * 0.45, HORIZON - height * 0.7],
+        [peak + height * 0.15, HORIZON - height * 0.62],
+        [peak - height * 0.1, HORIZON - height * 0.74],
+      ],
+      palette.snowLight,
+    );
+  }
   ctx.fillStyle = palette.haze;
   ctx.fillRect(view.left, HORIZON, view.right - view.left, 6);
-  ctx.fillStyle = palette.grass;
+  ctx.fillStyle = palette.snow;
   ctx.fillRect(view.left, HORIZON + 6, view.right - view.left, Math.max(0, view.bottom - HORIZON));
 }
 
@@ -275,7 +446,7 @@ export interface GroundLayer {
 }
 
 /**
- * Draws the parts of the ground that never change (the grass, paths, trees
+ * Draws the parts of the ground that never change (the snow, paths, trees
  * and the hedge's back two sides) once, onto an off-screen canvas covering
  * groundBounds(map). It uses `scale` device pixels per world pixel, or less
  * when that would make the canvas too big, so its size stays bounded however
@@ -291,35 +462,58 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, -bounds.left * scale, -bounds.top * scale);
 
-  // Lighter plots of grass inside the hedge, raised a little above the paths.
-  poly(ctx, rectPoints({ x: 0, y: 0, w: map.width, h: map.height }), palette.grassLight);
-  for (const path of map.paths) poly(ctx, rectPoints(path, 3), palette.grassEdge);
+  // Fresh snow inside the hedge, banked a little above the trampled paths.
+  poly(ctx, rectPoints({ x: 0, y: 0, w: map.width, h: map.height }), palette.snowLight);
+  for (const path of map.paths) poly(ctx, rectPoints(path, 3), palette.snowEdge);
   for (const path of map.paths) poly(ctx, rectPoints(path), palette.path);
 
-  // Tufts of grass.
-  ctx.strokeStyle = palette.grassDark;
+  // Drifts on the fresh snow, and footprints on the paths.
+  ctx.strokeStyle = palette.snowShade;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let y = 1; y < map.height - 1; y++) {
     for (let x = 1; x < map.width - 1; x++) {
       if (map.ground[y * map.width + x] !== 'grass' || hash(x, y) > 0.5) continue;
       const [px, py] = at(x + hash(x, y, 1), y + hash(x, y, 2));
-      ctx.moveTo(px - 2, py - 2);
-      ctx.lineTo(px, py);
-      ctx.lineTo(px + 2, py - 3);
+      ctx.moveTo(px - 4, py);
+      ctx.quadraticCurveTo(px, py - 3, px + 4, py);
     }
   }
   ctx.stroke();
+  ctx.fillStyle = palette.pathShade;
+  ctx.beginPath();
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (map.ground[y * map.width + x] === 'grass' || hash(x, y, 3) > 0.6) continue;
+      const [px, py] = at(x + hash(x, y, 4), y + hash(x, y, 5));
+      ctx.moveTo(px + 1.2, py);
+      ctx.ellipse(px, py, 1.2, 0.7, 0, 0, Math.PI * 2);
+      ctx.moveTo(px + 4.2, py + 1.5);
+      ctx.ellipse(px + 3, py + 1.5, 1.2, 0.7, 0, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
 
-  // Trees out in the field behind the midway.
-  for (let i = 0; i < map.width; i += 2) tree(ctx, i + 0.5 + hash(i, 1) * 0.6, -1.4 - hash(i, 2));
-  for (let i = 2; i < map.height; i += 2) tree(ctx, -1.4 - hash(1, i), i + 0.5 + hash(2, i) * 0.6);
+  // Snowy pines out in the field behind the midway, and the odd weirwood.
+  for (let i = 0; i < map.width; i += 2) {
+    const x = i + 0.5 + hash(i, 1) * 0.6;
+    const y = -1.4 - hash(i, 2);
+    if (i % 8 === 4) weirwood(ctx, x, y);
+    else tree(ctx, x, y);
+  }
+  for (let i = 2; i < map.height; i += 2) {
+    const x = -1.4 - hash(1, i);
+    const y = i + 0.5 + hash(2, i) * 0.6;
+    if (i % 10 === 6) weirwood(ctx, x, y);
+    else tree(ctx, x, y);
+  }
 
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
   return { canvas, scale };
 }
 
+/** A snowy pine: three tiers of branches, each with snow on top. */
 function tree(ctx: Ctx, x: number, y: number) {
   const [px, py] = at(x, y);
   oval(ctx, px + 4, py + 1, 12, 5, palette.shadow);
@@ -328,16 +522,121 @@ function tree(ctx: Ctx, x: number, y: number) {
     [
       [px - 1.5, py],
       [px + 1.5, py],
-      [px + 1.5, py - 12],
-      [px - 1.5, py - 12],
+      [px + 1.5, py - 8],
+      [px - 1.5, py - 8],
     ],
     palette.woodDark,
   );
-  oval(ctx, px, py - 20, 11, 11, palette.hedgeDark);
-  oval(ctx, px - 2, py - 22, 9, 9, palette.hedge);
-  oval(ctx, px - 4, py - 25, 4, 4, palette.hedgeLight);
+  for (let tier = 0; tier < 3; tier++) {
+    const base = py - 6 - tier * 8;
+    const half = 11 - tier * 3;
+    const top = base - 13 + tier;
+    poly(
+      ctx,
+      [
+        [px - half, base],
+        [px + half, base],
+        [px, top],
+      ],
+      palette.pine,
+    );
+    poly(
+      ctx,
+      [
+        [px, base],
+        [px + half, base],
+        [px, top],
+      ],
+      palette.pineDark,
+    );
+    poly(
+      ctx,
+      [
+        [px - half * 0.45, top + 6],
+        [px, top],
+        [px + half * 0.45, top + 6],
+        [px, top + 4],
+      ],
+      palette.snowLight,
+    );
+  }
 }
 
+/** A weirwood: a bone-white trunk with a carved face, under a blood-red canopy. */
+function weirwood(ctx: Ctx, x: number, y: number) {
+  const [px, py] = at(x, y);
+  oval(ctx, px + 5, py + 1, 16, 6, palette.shadow);
+  poly(
+    ctx,
+    [
+      [px - 4, py],
+      [px + 4, py],
+      [px + 3, py - 22],
+      [px + 9, py - 30],
+      [px + 2, py - 26],
+      [px, py - 34],
+      [px - 2, py - 26],
+      [px - 9, py - 31],
+      [px - 3, py - 22],
+    ],
+    palette.bone,
+  );
+  poly(
+    ctx,
+    [
+      [px + 1, py],
+      [px + 4, py],
+      [px + 3, py - 22],
+      [px + 1, py - 24],
+    ],
+    palette.boneShade,
+  );
+  // The carved face, weeping red sap.
+  stroke(
+    ctx,
+    [
+      [px - 2.5, py - 15],
+      [px - 0.8, py - 14.5],
+    ],
+    palette.leafDark,
+    1,
+  );
+  stroke(
+    ctx,
+    [
+      [px + 0.8, py - 14.5],
+      [px + 2.5, py - 15],
+    ],
+    palette.leafDark,
+    1,
+  );
+  stroke(
+    ctx,
+    [
+      [px - 1.6, py - 10],
+      [px, py - 11],
+      [px + 1.6, py - 10],
+    ],
+    palette.leafDark,
+    1,
+  );
+  stroke(
+    ctx,
+    [
+      [px - 1.7, py - 14.5],
+      [px - 1.7, py - 12],
+    ],
+    palette.leaf,
+    0.8,
+  );
+  oval(ctx, px - 8, py - 32, 10, 7, palette.leafDark);
+  oval(ctx, px + 8, py - 33, 10, 7, palette.leafDark);
+  oval(ctx, px, py - 38, 13, 9, palette.leaf);
+  oval(ctx, px - 5, py - 41, 6, 4, palette.leafLight);
+  oval(ctx, px + 3, py - 44, 7, 3, palette.snowLight);
+}
+
+/** A row of snowy pines, clipped into a hedge. */
 function hedge(ctx: Ctx, area: Rect) {
   box(
     ctx,
@@ -347,9 +646,21 @@ function hedge(ctx: Ctx, area: Rect) {
     area.h - 0.3,
     0,
     9,
-    palette.hedgeLight,
-    palette.hedge,
-    palette.hedgeDark,
+    palette.pineLight,
+    palette.pine,
+    palette.pineDark,
+  );
+  box(
+    ctx,
+    area.x + 0.1,
+    area.y + 0.1,
+    area.w - 0.2,
+    area.h - 0.2,
+    9,
+    2.5,
+    palette.snowLight,
+    palette.snow,
+    palette.snowShade,
   );
 }
 
@@ -370,25 +681,32 @@ interface Stripes {
   bShade: string;
 }
 
-const RED: Stripes = {
-  a: palette.red,
-  aShade: palette.redShade,
-  b: palette.cream,
-  bShade: palette.creamShade,
+/** House colours for war camp tents. */
+const STARK: Stripes = {
+  a: palette.stark,
+  aShade: palette.starkShade,
+  b: palette.white,
+  bShade: palette.whiteShade,
 };
-const GOLD: Stripes = {
-  a: palette.gold,
-  aShade: palette.goldShade,
-  b: palette.cream,
-  bShade: palette.creamShade,
+const TARGARYEN: Stripes = {
+  a: palette.dragon,
+  aShade: palette.dragonShade,
+  b: palette.black,
+  bShade: palette.blackShade,
 };
-const BLUE: Stripes = {
-  a: palette.blue,
-  aShade: palette.blueShade,
-  b: palette.cream,
-  bShade: palette.creamShade,
+const WATCH: Stripes = {
+  a: palette.black,
+  aShade: palette.blackShade,
+  b: palette.stark,
+  bShade: palette.starkShade,
 };
-const TENT_COLORS = [GOLD, BLUE, BLUE, RED] as const;
+const STONE: Stripes = {
+  a: palette.stone,
+  aShade: palette.stoneShade,
+  b: palette.stoneLight,
+  bShade: palette.stone,
+};
+const TENT_COLORS = [STARK, TARGARYEN, WATCH, STARK] as const;
 
 function rimPoint(c: Pt, r: number, angle: number, z: number): Pt {
   return [c[0] + Math.cos(angle) * r * ISO_RX, c[1] + Math.sin(angle) * r * ISO_RY - z];
@@ -451,6 +769,18 @@ function dome(
   }
 }
 
+/** A cap of snow on the top of a cone roof. */
+function snowCap(ctx: Ctx, c: Pt, r: number, z: number, h: number, share = 0.35) {
+  const apex: Pt = [c[0], c[1] - z - h];
+  const points: Pt[] = [apex];
+  for (let i = 0; i <= 10; i++) {
+    const angle = (i / 10) * Math.PI * 2;
+    const drip = i % 2 ? 0.08 : 0;
+    points.push(rimPoint(c, r * (share + drip), angle, z + h * (1 - share - drip)));
+  }
+  poly(ctx, points, palette.snowLight);
+}
+
 /** Scallops round the front of a circle. */
 function scallopRing(
   ctx: Ctx,
@@ -485,11 +815,21 @@ function ringFlags(ctx: Ctx, c: Pt, r: number, z: number, t: number, count = 14)
   flags(ctx, points, t, 3.5);
 }
 
+/** An iron finial with a steel point, on top of a pole or a roof. */
 function knob(ctx: Ctx, x: number, y: number) {
-  oval(ctx, x, y, 3, 3, palette.gold);
-  oval(ctx, x - 1, y - 1, 1.2, 1.2, palette.cream);
+  oval(ctx, x, y, 2.6, 2.6, palette.iron);
+  poly(
+    ctx,
+    [
+      [x - 1.4, y - 1.5],
+      [x + 1.4, y - 1.5],
+      [x, y - 6],
+    ],
+    palette.metal,
+  );
 }
 
+/** A war camp tent: house-coloured walls, a fur-trimmed roof capped with snow. */
 function roundTent(
   ctx: Ctx,
   cx: number,
@@ -499,12 +839,12 @@ function roundTent(
   roof: number,
   colors: Stripes,
   t: number,
-  flagColor: string = palette.gold,
+  flagColor: string = palette.stark,
 ) {
   const c = at(cx, cy);
   oval(ctx, c[0] + 8, c[1] + 4, r * ISO_RX * 1.15, r * ISO_RY * 1.15, palette.shadow);
-  cylinder(ctx, c, r, 0, wall, colors);
-  // The door, with its curtains tied back.
+  cylinder(ctx, c, r, 0, wall, colors, 10);
+  // The door, its hide flaps tied back.
   const door: Pt[] = [];
   for (let i = 0; i <= 6; i++)
     door.push(rimPoint(c, r, lerp(Math.PI / 2 - 0.24, Math.PI / 2 + 0.24, i / 6), 0));
@@ -514,32 +854,129 @@ function roundTent(
     [...door, [door[6][0], top[1] + 6], [top[0], top[1]], [door[0][0], top[1] + 6]],
     palette.opening,
   );
-  stroke(ctx, [door[0], [door[0][0] + 2, top[1] + 8], [top[0], top[1]]], palette.gold, 2);
-  stroke(ctx, [door[6], [door[6][0] - 2, top[1] + 8], [top[0], top[1]]], palette.gold, 2);
+  stroke(ctx, [door[0], [door[0][0] + 2, top[1] + 8], [top[0], top[1]]], palette.fur, 2.4);
+  stroke(ctx, [door[6], [door[6][0] - 2, top[1] + 8], [top[0], top[1]]], palette.fur, 2.4);
+  // The house sigil, a direwolf, on the wall beside the door.
+  const sigil = rimPoint(c, r, Math.PI * 0.22, wall * 0.55);
+  oval(ctx, sigil[0], sigil[1], 6, 6, colors.b);
+  wolfHead(ctx, sigil[0], sigil[1] + 1, 2.6, colors.a);
 
-  scallopRing(ctx, c, r * 1.02, wall, 10, 3, [colors.a, colors.b]);
-  dome(ctx, c, r * 1.12, wall, roof, colors);
-  scallopRing(ctx, c, r * 1.12, wall, 12, 4, [colors.a, colors.b]);
+  scallopRing(ctx, c, r * 1.02, wall, 10, 3, [palette.fur, palette.furShade]);
+  dome(ctx, c, r * 1.12, wall, roof, colors, 0, 10);
+  snowCap(ctx, c, r * 1.12, wall, roof);
+  scallopRing(ctx, c, r * 1.12, wall, 12, 4, [palette.fur, palette.furShade]);
   ringFlags(ctx, c, r * 1.05, wall + 2, t);
   const apex = c[1] - wall - roof;
   knob(ctx, c[0], apex);
   flag(ctx, c[0], apex - 2, t, flagColor);
 }
 
-function bigTop(ctx: Ctx, prop: Prop, t: number) {
-  const cx = prop.x + prop.w / 2;
-  const cy = prop.y + prop.h / 2;
-  roundTent(ctx, cx, cy, 1.9, 38, 46, RED, t, palette.red);
-  const c = at(cx, cy);
-  // A second ring of bunting, and gold lights round the wall.
-  ringFlags(ctx, c, 1.5, 38 + 22, t, 12);
-  for (let i = 0; i < 9; i++) {
-    const angle = 0.2 + (i / 8) * (Math.PI - 0.4);
-    const p = rimPoint(c, 1.92, angle, 10);
-    oval(ctx, p[0], p[1], 1.4, 1.4, Math.sin(t * 4 + i) > 0 ? palette.gold : palette.cream);
+/** A battlemented top: merlons along the two front edges of a box. */
+function battlements(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  d: number,
+  z: number,
+  count: number,
+) {
+  const size = Math.min(w, d) / (count * 2);
+  for (let i = 0; i < count; i++) {
+    const s = (i * 2 + 0.5) / (count * 2);
+    box(
+      ctx,
+      x + w - size,
+      y + d * s,
+      size,
+      size,
+      z,
+      6,
+      palette.snow,
+      palette.stone,
+      palette.stoneShade,
+    );
+  }
+  for (let i = 0; i < count; i++) {
+    const s = (i * 2 + 0.5) / (count * 2);
+    box(
+      ctx,
+      x + w * s,
+      y + d - size,
+      size,
+      size,
+      z,
+      6,
+      palette.snow,
+      palette.stone,
+      palette.stoneShade,
+    );
   }
 }
 
+/** The Great Keep of Winterfell: grey stone, battlements, a round tower and Stark banners. */
+function bigTop(ctx: Ctx, prop: Prop, t: number) {
+  const x = prop.x + 0.35;
+  const y = prop.y + 0.35;
+  const w = prop.w - 0.7;
+  const d = prop.h - 0.7;
+  const wall = 52;
+  poly(ctx, rectPoints({ x: x + 0.4, y: y + 0.4, w, h: d }), palette.shadow);
+
+  // The round tower at the back, with a snowy cone roof.
+  const tower = at(x + 0.7, y + 0.7);
+  cylinder(ctx, tower, 0.65, 0, 74, STONE, 12);
+  dome(ctx, tower, 0.75, 74, 20, { ...STONE, a: palette.stoneShade, b: palette.stone }, 0, 10);
+  snowCap(ctx, tower, 0.75, 74, 20, 0.5);
+  flag(ctx, tower[0], tower[1] - 94, t, palette.stark, 1.2);
+
+  // The keep, its stone courses, and snow on the battlements.
+  box(ctx, x, y, w, d, 0, wall, palette.snow, palette.stone, palette.stoneShade);
+  for (let z = 8; z < wall; z += 9) {
+    stroke(ctx, [at(x, y + d, z), at(x + w, y + d, z)], palette.stoneShade, 0.8);
+    stroke(ctx, [at(x + w, y + d, z), at(x + w, y, z)], palette.iron, 0.8);
+  }
+  battlements(ctx, x, y, w, d, wall, 5);
+
+  // The gate, with a torch either side.
+  const gate = [
+    at(x + w, y + d * 0.62, 0),
+    at(x + w, y + d * 0.38, 0),
+    at(x + w, y + d * 0.38, 18),
+    at(x + w, y + d * 0.5, 24),
+    at(x + w, y + d * 0.62, 18),
+  ];
+  poly(ctx, gate, palette.opening);
+  for (let i = 1; i < 5; i++) {
+    const gy = lerp(y + d * 0.38, y + d * 0.62, i / 5);
+    stroke(ctx, [at(x + w, gy, 0), at(x + w, gy, 20)], palette.iron, 1);
+  }
+  for (const [n, s] of [0.28, 0.72].entries()) {
+    const p = at(x + w, y + d * s, 20);
+    stroke(ctx, [p, [p[0], p[1] - 5]], palette.woodDark, 1.6);
+    flame(ctx, p[0], p[1] - 5, 3, t, n * 2 + prop.x);
+  }
+
+  // Long Stark banners down the front wall: a white direwolf on grey.
+  for (const s of [0.25, 0.75]) {
+    const top = at(x + w * s, y + d, wall - 4);
+    const sway = Math.sin(t * 2 + s * 5) * 0.8;
+    poly(
+      ctx,
+      [
+        [top[0] - 5, top[1] - 2.5],
+        [top[0] + 5, top[1] + 2.5],
+        [top[0] + 5 + sway, top[1] + 26],
+        [top[0] + sway, top[1] + 21],
+        [top[0] - 5 + sway, top[1] + 21],
+      ],
+      palette.stark,
+    );
+    wolfHead(ctx, top[0] + sway * 0.5, top[1] + 9, 2.4, palette.white);
+  }
+}
+
+/** A carousel of direwolves and dragons, under a Stark roof heavy with snow. */
 function carousel(ctx: Ctx, prop: Prop, t: number) {
   const cx = prop.x + prop.w / 2;
   const cy = prop.y + prop.h / 2;
@@ -547,16 +984,16 @@ function carousel(ctx: Ctx, prop: Prop, t: number) {
   const turn = t * 0.5;
   const r = 1.75;
   oval(ctx, c[0] + 8, c[1] + 4, r * ISO_RX * 1.1, r * ISO_RY * 1.1, palette.shadow);
-  cylinder(ctx, c, r, 0, 6, RED, 24);
-  oval(ctx, c[0], c[1] - 6, r * ISO_RX, r * ISO_RY, palette.pink);
-  oval(ctx, c[0], c[1] - 6, r * ISO_RX * 0.82, r * ISO_RY * 0.82, palette.pinkShade);
+  cylinder(ctx, c, r, 0, 6, STONE, 24);
+  oval(ctx, c[0], c[1] - 6, r * ISO_RX, r * ISO_RY, palette.ice);
+  oval(ctx, c[0], c[1] - 6, r * ISO_RX * 0.82, r * ISO_RY * 0.82, palette.iceShade);
 
   const roofZ = 46;
-  const horses = Array.from({ length: 8 }, (_, i) => {
+  const mounts = Array.from({ length: 8 }, (_, i) => {
     const angle = turn + (i / 8) * Math.PI * 2;
     return { i, angle, base: rimPoint(c, r * 0.72, angle, 6) };
   });
-  const drawHorse = ({ i, angle, base }: (typeof horses)[number]) => {
+  const drawMount = ({ i, angle, base }: (typeof mounts)[number]) => {
     const bob = Math.sin(t * 3 + i * 1.4) * 3;
     const [x, y] = base;
     stroke(
@@ -565,41 +1002,39 @@ function carousel(ctx: Ctx, prop: Prop, t: number) {
         [x, y],
         [x, y - (roofZ - 6) + (Math.sin(angle) * r * ISO_RY) / 4],
       ],
-      palette.gold,
+      palette.metal,
       1.4,
     );
     const facing = Math.cos(angle + Math.PI / 2) < 0 ? -1 : 1;
-    const color = i % 2 ? palette.cream : palette.woodLight;
     const hy = y - 16 + bob;
-    oval(ctx, x, hy, 6, 3.2, color);
-    poly(
-      ctx,
-      [
-        [x + facing * 4, hy - 1],
-        [x + facing * 7, hy - 7],
-        [x + facing * 9, hy - 6],
-        [x + facing * 6, hy + 1],
-      ],
-      color,
-    );
-    stroke(
-      ctx,
-      [
-        [x - 4, hy + 2],
-        [x - 5, hy + 7],
-      ],
-      color,
-      1.4,
-    );
-    stroke(
-      ctx,
-      [
-        [x + 4, hy + 2],
-        [x + 5, hy + 7],
-      ],
-      color,
-      1.4,
-    );
+    if (i % 2) {
+      // A dragon, wings up, with a gold saddle.
+      dragon(ctx, x, hy, 5, facing, 0.6 + i);
+    } else {
+      // A direwolf: body, legs, a bushy tail and its head.
+      const color = i % 4 ? palette.white : palette.stark;
+      oval(ctx, x, hy, 6, 3.2, color);
+      for (const lx of [-4, -2, 2, 4])
+        stroke(
+          ctx,
+          [
+            [x + lx, hy + 2],
+            [x + lx * 1.1, hy + 7],
+          ],
+          color,
+          1.4,
+        );
+      poly(
+        ctx,
+        [
+          [x - facing * 5, hy - 1],
+          [x - facing * 10, hy - 4],
+          [x - facing * 9, hy],
+        ],
+        color,
+      );
+      wolfHead(ctx, x + facing * 6, hy - 4, 2.6, color, facing);
+    }
     poly(
       ctx,
       [
@@ -608,10 +1043,10 @@ function carousel(ctx: Ctx, prop: Prop, t: number) {
         [x + 1, hy - 1],
         [x - 1, hy - 1],
       ],
-      palette.red,
+      palette.gold,
     );
   };
-  horses.filter((h) => Math.sin(h.angle) < 0).forEach(drawHorse);
+  mounts.filter((m) => Math.sin(m.angle) < 0).forEach(drawMount);
   const column = rimPoint(c, 0, 0, 6);
   poly(
     ctx,
@@ -621,7 +1056,7 @@ function carousel(ctx: Ctx, prop: Prop, t: number) {
       [column[0] + 5, c[1] - roofZ],
       [column[0] - 5, c[1] - roofZ],
     ],
-    palette.gold,
+    palette.ice,
   );
   poly(
     ctx,
@@ -631,22 +1066,23 @@ function carousel(ctx: Ctx, prop: Prop, t: number) {
       [column[0] + 2, c[1] - roofZ],
       [column[0] - 2, c[1] - roofZ],
     ],
-    palette.red,
+    palette.iceShade,
   );
-  horses.filter((h) => Math.sin(h.angle) >= 0).forEach(drawHorse);
+  mounts.filter((m) => Math.sin(m.angle) >= 0).forEach(drawMount);
 
-  dome(ctx, c, r * 1.15, roofZ, 26, RED, turn);
-  scallopRing(ctx, c, r * 1.15, roofZ, 14, 4, [palette.red, palette.cream]);
+  dome(ctx, c, r * 1.15, roofZ, 26, STARK, turn);
+  snowCap(ctx, c, r * 1.15, roofZ, 26, 0.4);
+  scallopRing(ctx, c, r * 1.15, roofZ, 14, 4, [palette.ice, palette.snowLight]);
   ringFlags(ctx, c, r * 1.05, roofZ - 6, t, 16);
   knob(ctx, c[0], c[1] - roofZ - 26);
-  flag(ctx, c[0], c[1] - roofZ - 28, t, palette.gold);
+  flag(ctx, c[0], c[1] - roofZ - 28, t, palette.black);
 }
 
 // ── Square things ─────────────────────────────────────────────────────────
 
-/** A tent with a ridged roof running along the x axis. */
+/** A war camp tent with a ridged roof along the x axis, in house colours, snow on its roof. */
 function peakedTent(ctx: Ctx, prop: Prop, t: number) {
-  const colors = prop.variant % 2 === 0 ? BLUE : RED;
+  const colors = prop.variant % 2 === 0 ? STARK : WATCH;
   const x0 = prop.x + 0.2;
   const x1 = prop.x + prop.w - 0.2;
   const y0 = prop.y + 0.25;
@@ -691,8 +1127,8 @@ function peakedTent(ctx: Ctx, prop: Prop, t: number) {
     at(x1, ym + 0.2, wall * 0.8),
   ];
   poly(ctx, door, palette.opening);
-  stroke(ctx, [door[0], door[4], door[3]], palette.gold, 1.6);
-  stroke(ctx, [door[1], door[2], door[3]], palette.gold, 1.6);
+  stroke(ctx, [door[0], door[4], door[3]], palette.fur, 2);
+  stroke(ctx, [door[1], door[2], door[3]], palette.fur, 2);
 
   // The front of the roof.
   const roofStrips = 12;
@@ -710,6 +1146,14 @@ function peakedTent(ctx: Ctx, prop: Prop, t: number) {
       i % 2 === 0 ? colors.a : colors.b,
     );
   }
+  // Snow along the ridge, drifting down the front of the roof.
+  const snowLine: Pt[] = [at(x1 + 0.1, ym, wall + roof), at(x0 - 0.1, ym, wall + roof)];
+  for (let i = 0; i <= 10; i++) {
+    const sx = lerp(x0 - 0.1, x1 + 0.1, i / 10);
+    const share = 0.35 + (i % 2) * 0.1 + hash(i, prop.x) * 0.08;
+    snowLine.push(at(sx, lerp(ym, y1 + eave, share), lerp(wall + roof, wall - 3, share)));
+  }
+  poly(ctx, snowLine, palette.snowLight);
   poly(
     ctx,
     [
@@ -721,39 +1165,50 @@ function peakedTent(ctx: Ctx, prop: Prop, t: number) {
     colors.aShade,
   );
   scallops(ctx, { x: x0 - 0.1, y: y1 + eave }, { x: x1 + 0.1, y: y1 + eave }, wall - 3, 12, 3, [
-    colors.a,
-    colors.b,
+    palette.fur,
+    palette.furShade,
   ]);
   const eaveLine: Pt[] = [];
   for (let i = 0; i <= 16; i++) eaveLine.push(at(lerp(x0, x1, i / 16), y1 + eave, wall - 7));
   flags(ctx, eaveLine, t, 3.5, prop.x);
   const ridgeFront = at(x1 + 0.1, ym, wall + roof);
   const ridgeBack = at(x0 - 0.1, ym, wall + roof);
-  flag(ctx, ridgeBack[0], ridgeBack[1], t, palette.gold);
-  flag(ctx, ridgeFront[0], ridgeFront[1], t + 1, palette.red);
+  flag(ctx, ridgeBack[0], ridgeBack[1], t, palette.stark);
+  flag(ctx, ridgeFront[0], ridgeFront[1], t + 1, palette.black);
 }
 
 function wheel(ctx: Ctx, x: number, y: number, r: number) {
-  oval(ctx, x, y, r, r, palette.woodDark);
-  oval(ctx, x, y, r * 0.65, r * 0.65, palette.gold);
-  oval(ctx, x, y, r * 0.25, r * 0.25, palette.woodDark);
+  oval(ctx, x, y, r, r, palette.iron);
+  oval(ctx, x, y, r * 0.65, r * 0.65, palette.woodLight);
+  oval(ctx, x, y, r * 0.25, r * 0.25, palette.iron);
 }
 
+/** A timber cage wagon with snow on its roof: a direwolf in one, a wight in the other. */
 function wagon(ctx: Ctx, prop: Prop) {
-  const body =
-    prop.variant % 2 === 0
-      ? { top: palette.red, left: palette.red, right: palette.redShade }
-      : { top: palette.blue, left: palette.blue, right: palette.blueShade };
   const x = prop.x + 0.1;
   const y = prop.y + 0.1;
   const w = prop.w - 0.2;
   const d = prop.h - 0.25;
+  const wight = prop.variant % 2 === 1;
   poly(ctx, rectPoints({ x: x + 0.3, y: y + 0.3, w, h: d }), palette.shadow);
-  box(ctx, x, y, w, d, 7, 24, body.top, body.left, body.right);
-  // Cage bars along the side.
+  box(ctx, x, y, w, d, 7, 24, palette.woodLight, palette.opening, palette.wood);
+  // The prisoner, pacing behind the bars.
+  const inside = at(x + w / 2, y + d, 12);
+  if (wight) {
+    oval(ctx, inside[0], inside[1] - 4, 4, 6, palette.stoneLight);
+    oval(ctx, inside[0], inside[1] - 13, 3.2, 3.4, palette.boneShade);
+    oval(ctx, inside[0] - 1.2, inside[1] - 13.5, 1.6, 1.6, palette.walkerGlow);
+    oval(ctx, inside[0] + 1.2, inside[1] - 13.5, 1.6, 1.6, palette.walkerGlow);
+    oval(ctx, inside[0] - 1.2, inside[1] - 13.5, 0.7, 0.7, palette.walkerEyes);
+    oval(ctx, inside[0] + 1.2, inside[1] - 13.5, 0.7, 0.7, palette.walkerEyes);
+  } else {
+    oval(ctx, inside[0] - 2, inside[1] - 3, 9, 4, palette.stark);
+    wolfHead(ctx, inside[0] + 7, inside[1] - 7, 3.4, palette.stark);
+  }
+  // Iron bars along the side.
   for (let i = 1; i < 14; i++) {
     const bx = lerp(x + 0.3, x + w - 0.3, i / 14);
-    stroke(ctx, [at(bx, y + d, 11), at(bx, y + d, 27)], palette.cream, 1.4);
+    stroke(ctx, [at(bx, y + d, 11), at(bx, y + d, 27)], palette.iron, 1.4);
   }
   poly(
     ctx,
@@ -763,7 +1218,7 @@ function wagon(ctx: Ctx, prop: Prop) {
       at(x + w - 0.25, y + d, 12.5),
       at(x + 0.25, y + d, 12.5),
     ],
-    palette.gold,
+    palette.woodDark,
   );
   box(
     ctx,
@@ -773,13 +1228,23 @@ function wagon(ctx: Ctx, prop: Prop) {
     d + 0.1,
     31,
     3,
-    palette.gold,
-    palette.goldShade,
-    palette.goldShade,
+    palette.snowLight,
+    palette.woodDark,
+    palette.woodDark,
   );
-  // A gold crest on the side, and the wheels.
-  const crest = at(x + w / 2, y + d, 33);
-  oval(ctx, crest[0], crest[1] - 2, 7, 4, palette.gold);
+  // Icicles under the roof, and the wheels.
+  for (let i = 0; i < 9; i++) {
+    const [ix, iy] = at(lerp(x, x + w, (i + 0.5) / 9), y + d + 0.05, 31);
+    poly(
+      ctx,
+      [
+        [ix - 1.2, iy],
+        [ix + 1.2, iy],
+        [ix, iy + 3 + (i % 3) * 1.5],
+      ],
+      palette.ice,
+    );
+  }
   for (const wx of [x + 0.45, x + w - 0.45]) {
     const p = at(wx, y + d + 0.02, 6);
     wheel(ctx, p[0], p[1], 6);
@@ -797,7 +1262,7 @@ function person(
   const dir = options.dir ?? 1;
   oval(ctx, x, y, 5, 2, palette.shadow);
   if (options.player) {
-    ctx.strokeStyle = palette.gold;
+    ctx.strokeStyle = palette.fire;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(x, y, 8, 3.5, 0, 0, Math.PI * 2);
@@ -821,17 +1286,26 @@ function person(
     look.pants,
     2.6,
   );
-  ctx.fillStyle = look.shirt;
+  // The cloak hangs from the shoulders to the knees; from behind it covers the arms.
+  const cloak: Pt[] = [
+    [x - 4.5, y - 16],
+    [x + 4.5, y - 16],
+    [x + 6 + swing * 0.5, y - 4],
+    [x - 6 + swing * 0.5, y - 4],
+  ];
+  if (!options.back) poly(ctx, cloak, look.cloak);
+  ctx.fillStyle = look.tunic;
   ctx.beginPath();
-  ctx.roundRect(x - 4, y - 16.5, 8, 9.5, 3);
+  ctx.roundRect(x - 3.5, y - 16.5, 7, 9.5, 3);
   ctx.fill();
+  const hands = look.walker ? palette.ice : look.skin;
   stroke(
     ctx,
     [
       [x - 4, y - 15],
       [x - 5 - swing, y - 9],
     ],
-    look.skin,
+    hands,
     2,
   );
   stroke(
@@ -840,9 +1314,12 @@ function person(
       [x + 4, y - 15],
       [x + 5 + swing, y - 9],
     ],
-    look.skin,
+    hands,
     2,
   );
+  if (options.back) poly(ctx, cloak, look.cloak);
+  // A fur collar round the shoulders.
+  oval(ctx, x, y - 16.5, 5.2, 2.2, look.fur);
   oval(ctx, x, y - 20.5, 4, 4, look.skin);
   ctx.fillStyle = look.hair;
   ctx.beginPath();
@@ -850,166 +1327,149 @@ function person(
   else ctx.arc(x, y - 21, 4.2, Math.PI * 1.05, Math.PI * 1.95);
   ctx.fill();
   if (!options.back) {
-    oval(ctx, x - 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
-    oval(ctx, x + 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
+    if (look.walker) {
+      oval(ctx, x - 1.5 + dir, y - 20.3, 1.8, 1.6, palette.walkerGlow);
+      oval(ctx, x + 1.5 + dir, y - 20.3, 1.8, 1.6, palette.walkerGlow);
+      oval(ctx, x - 1.5 + dir, y - 20.3, 0.8, 0.8, palette.walkerEyes);
+      oval(ctx, x + 1.5 + dir, y - 20.3, 0.8, 0.8, palette.walkerEyes);
+    } else {
+      oval(ctx, x - 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
+      oval(ctx, x + 1.5 + dir, y - 20.3, 0.6, 0.7, palette.ink);
+    }
   }
-  if (look.cap) {
-    ctx.fillStyle = look.cap;
+  if (look.hood) {
+    // A fur hat, or the hood of a cloak.
+    ctx.fillStyle = look.hood;
     ctx.beginPath();
-    ctx.arc(x, y - 22, 4.4, Math.PI, Math.PI * 2);
+    ctx.arc(x, y - 21.5, 4.6, Math.PI, Math.PI * 2);
     ctx.fill();
-    if (!options.back)
-      poly(
-        ctx,
-        [
-          [x, y - 22.5],
-          [x + dir * 7, y - 22.5],
-          [x + dir * 7, y - 21.3],
-          [x, y - 21.3],
-        ],
-        look.cap,
-      );
-  }
-  if (options.player) {
-    const hop = Math.sin((options.t ?? 0) * 5) * 1.5;
     poly(
       ctx,
       [
-        [x - 4, y - 34 + hop],
-        [x + 4, y - 34 + hop],
-        [x, y - 29 + hop],
+        [x - 4.6, y - 21.5],
+        [x - 4.6, y - 19],
+        [x - 3.6, y - 21.5],
       ],
-      palette.gold,
+      look.hood,
     );
+    poly(
+      ctx,
+      [
+        [x + 4.6, y - 21.5],
+        [x + 4.6, y - 19],
+        [x + 3.6, y - 21.5],
+      ],
+      look.hood,
+    );
+  }
+  if (options.player) {
+    // A little flame bobbing over the player's head.
+    const hop = Math.sin((options.t ?? 0) * 5) * 1.5;
+    flame(ctx, x, y - 29 + hop, 3, options.t ?? 0);
   }
 }
 
+/** What each cart sells, by its kind in CART_KINDS. */
+const CART_SIGNS = ['CHESTNUTS', 'MULLED WINE', 'CHESTNUTS', 'MULLED WINE'] as const;
+
+/** A steam puff rising from (x, y), looping with `t`. */
+function steam(ctx: Ctx, x: number, y: number, t: number, seed: number) {
+  const alpha = ctx.globalAlpha;
+  for (let i = 0; i < 3; i++) {
+    const s = (t * 0.5 + i / 3 + seed * 0.13) % 1;
+    ctx.globalAlpha = alpha * (1 - s);
+    oval(
+      ctx,
+      x + Math.sin(t * 2 + i) * 2 + s * 3,
+      y - s * 16,
+      2 + s * 3,
+      1.6 + s * 2.4,
+      palette.snowLight,
+    );
+  }
+  ctx.globalAlpha = alpha;
+}
+
+/** A timber cart selling roast chestnuts or mulled wine, with a steam puff. */
 function cart(ctx: Ctx, prop: Prop, t: number) {
   const kind = prop.variant % CART_KINDS.length;
+  const wine = kind % 2 === 1;
   const x = prop.x + 0.18;
   const y = prop.y + 0.3;
   const w = 0.64;
   const d = 0.45;
   const look = visitorLook(prop.x + prop.y);
-  // The vendor stands behind the cart.
+  // The vendor stands behind the cart, in an apron and a fur hat.
   const vendor = at(prop.x + 0.5, prop.y + 0.12);
-  person(ctx, vendor[0], vendor[1], { ...look, shirt: palette.cream, cap: palette.red });
+  person(ctx, vendor[0], vendor[1], {
+    ...look,
+    walker: false,
+    tunic: palette.whiteShade,
+    hood: palette.fur,
+  });
   poly(ctx, rectPoints({ x: x + 0.15, y: y + 0.15, w, h: d }), palette.shadow);
 
-  const body =
-    kind === 0
-      ? { top: palette.cream, left: palette.red, right: palette.redShade }
-      : kind === 1
-        ? { top: palette.cream, left: palette.pink, right: palette.pinkShade }
-        : { top: palette.cream, left: palette.blue, right: palette.blueShade };
-  box(ctx, x, y, w, d, 5, 14, body.top, body.left, body.right);
-  stripedWall(ctx, { x, y: y + d }, { x: x + w, y: y + d }, 9, 3, 6, [palette.cream, body.left]);
+  box(ctx, x, y, w, d, 5, 14, palette.woodLight, palette.wood, palette.woodDark);
+  stripedWall(ctx, { x, y: y + d }, { x: x + w, y: y + d }, 9, 3, 6, [
+    wine ? palette.dragon : palette.stark,
+    palette.white,
+  ]);
   const wheelAt = at(x + w * 0.3, y + d + 0.02, 5);
   wheel(ctx, wheelAt[0], wheelAt[1], 5);
   const top = at(x + w / 2, y + d / 2, 19);
+  const [cx, cy] = top;
 
-  if (kind === 0) {
-    box(
-      ctx,
-      x + 0.06,
-      y + 0.06,
-      w - 0.12,
-      d - 0.12,
-      19,
-      10,
-      'rgba(255,255,255,0.35)',
-      'rgba(255,255,255,0.45)',
-      'rgba(255,255,255,0.3)',
-    );
-    for (let i = 0; i < 9; i++)
-      oval(
-        ctx,
-        top[0] - 8 + (i % 5) * 4,
-        top[1] - 3 - Math.floor(i / 5) * 3 - (i % 2),
-        2,
-        2,
-        palette.cream,
-      );
-    box(ctx, x, y, w, d, 29, 2, palette.red, palette.red, palette.redShade);
-  } else if (kind === 1) {
-    for (let i = 0; i < 3; i++) {
-      const sx = top[0] - 7 + i * 7;
-      const bob = Math.sin(t * 2 + i) * 0.5;
-      stroke(
-        ctx,
-        [
-          [sx, top[1]],
-          [sx, top[1] - 9],
-        ],
-        palette.cream,
-        1,
-      );
-      oval(ctx, sx, top[1] - 13 + bob, 4.5, 4.5, palette.pink);
-      oval(ctx, sx - 1.5, top[1] - 14.5 + bob, 1.8, 1.8, palette.cream);
-    }
-  } else if (kind === 2) {
-    stroke(ctx, [top, [top[0], top[1] - 22]], palette.metalShade, 1.2);
-    dome(ctx, [top[0], top[1] - 18], 0.75, 0, 9, BLUE, 0, 10);
-    for (let i = 0; i < 3; i++)
-      oval(
-        ctx,
-        top[0] - 6 + i * 6,
-        top[1] - 2,
-        2.5,
-        2.5,
-        [palette.pink, palette.cream, palette.woodLight][i],
-      );
+  if (wine) {
+    // A cauldron of mulled wine over a low fire.
+    flame(ctx, cx, cy, 3, t, prop.x);
+    oval(ctx, cx, cy - 5, 8, 5, palette.iron);
+    oval(ctx, cx, cy - 8, 7, 2.4, palette.dragonShade);
+    oval(ctx, cx - 2, cy - 8.4, 2.5, 0.8, palette.dragon);
+    steam(ctx, cx, cy - 11, t, prop.x + prop.y);
   } else {
-    // A giant drink on the roof.
-    const [cx, cy] = top;
+    // A brazier pan of chestnuts roasting on the coals.
+    flame(ctx, cx, cy - 2, 3.5, t, prop.x);
     poly(
       ctx,
       [
-        [cx - 5, cy],
-        [cx + 5, cy],
-        [cx + 7, cy - 16],
-        [cx - 7, cy - 16],
+        [cx - 9, cy - 5],
+        [cx + 9, cy - 5],
+        [cx + 7, cy - 1],
+        [cx - 7, cy - 1],
       ],
-      palette.red,
+      palette.iron,
     );
-    poly(
-      ctx,
-      [
-        [cx - 5.5, cy - 6],
-        [cx + 5.5, cy - 6],
-        [cx + 6, cy - 10],
-        [cx - 6, cy - 10],
-      ],
-      palette.cream,
-    );
-    oval(ctx, cx, cy - 16, 7, 2, palette.cream);
-    stroke(
-      ctx,
-      [
-        [cx + 1, cy - 16],
-        [cx + 4, cy - 24],
-      ],
-      palette.cream,
-      1.5,
-    );
+    for (let i = 0; i < 7; i++)
+      oval(
+        ctx,
+        cx - 6 + i * 2,
+        cy - 6 - (i % 2),
+        1.6,
+        1.3,
+        i % 3 ? palette.woodDark : palette.wood,
+      );
+    steam(ctx, cx + 1, cy - 9, t, prop.x + prop.y);
   }
 
   // A little sign above it all.
-  const sign = at(prop.x + 0.5, prop.y + 0.5, kind === 2 ? 50 : 42);
+  const sign = at(prop.x + 0.5, prop.y + 0.5, 42);
   onPlane(ctx, sign, () =>
-    signBoard(ctx, CART_KINDS[kind].toUpperCase(), 30, 9, {
+    signBoard(ctx, CART_SIGNS[kind], 30, 9, {
       board: palette.board,
-      edge: palette.woodDark,
-      text: palette.ink,
+      edge: palette.woodLight,
+      text: palette.gold,
     }),
   );
 }
 
-function ticketBooth(ctx: Ctx, prop: Prop) {
+/** The ticket booth: a Night's Watch sentry hut, black timber under snow, a torch by the hatch. */
+function ticketBooth(ctx: Ctx, prop: Prop, t: number) {
   const x = prop.x + 0.15;
   const y = prop.y + 0.15;
   poly(ctx, rectPoints({ x: x + 0.2, y: y + 0.2, w: 0.7, h: 0.7 }), palette.shadow);
-  box(ctx, x, y, 0.7, 0.7, 0, 26, palette.cream, palette.red, palette.redShade);
+  box(ctx, x, y, 0.7, 0.7, 0, 26, palette.black, palette.black, palette.blackShade);
+  for (let z = 5; z < 26; z += 5)
+    stroke(ctx, [at(x, y + 0.7, z), at(x + 0.7, y + 0.7, z)], palette.blackShade, 0.8);
   poly(
     ctx,
     [
@@ -1020,87 +1480,148 @@ function ticketBooth(ctx: Ctx, prop: Prop) {
     ],
     palette.opening,
   );
-  for (let i = 0; i < 6; i++) {
-    const xa = lerp(x - 0.05, x + 0.75, i / 6);
-    const xb = lerp(x - 0.05, x + 0.75, (i + 1) / 6);
-    poly(
-      ctx,
-      [at(xa, y + 0.7, 23), at(xb, y + 0.7, 23), at(xb, y + 0.95, 17), at(xa, y + 0.95, 17)],
-      i % 2 ? palette.cream : palette.blue,
-    );
-  }
-  box(ctx, x - 0.05, y - 0.05, 0.8, 0.8, 26, 3, palette.blue, palette.blueShade, palette.blueShade);
-  onPlane(ctx, at(x + 0.35, y + 0.35, 38), () =>
-    signBoard(ctx, 'TICKETS', 28, 9, { board: palette.gold, edge: palette.red, text: palette.red }),
-  );
-}
-
-function bench(ctx: Ctx, prop: Prop) {
-  const x = prop.x + 0.12;
-  const y = prop.y + 0.4;
-  for (const lx of [x + 0.08, x + 0.68])
-    box(ctx, lx, y + 0.05, 0.05, 0.2, 0, 6, palette.woodDark, palette.woodDark, palette.woodDark);
-  box(ctx, x, y, 0.76, 0.26, 6, 2, palette.woodLight, palette.wood, palette.woodDark);
-  box(ctx, x, y - 0.02, 0.76, 0.06, 8, 7, palette.woodLight, palette.wood, palette.woodDark);
-}
-
-function planter(ctx: Ctx, prop: Prop) {
-  const c = at(prop.x + 0.5, prop.y + 0.5);
-  oval(ctx, c[0] + 3, c[1] + 1, 10, 4, palette.shadow);
-  box(
+  // A snowy lean-to over the hatch, with icicles.
+  poly(
     ctx,
-    prop.x + 0.28,
-    prop.y + 0.28,
-    0.44,
-    0.44,
-    0,
-    8,
-    palette.creamShade,
-    palette.cream,
-    palette.creamShade,
+    [
+      at(x - 0.05, y + 0.7, 23),
+      at(x + 0.75, y + 0.7, 23),
+      at(x + 0.75, y + 0.95, 17),
+      at(x - 0.05, y + 0.95, 17),
+    ],
+    palette.snowLight,
   );
-  oval(ctx, c[0] - 3, c[1] - 13, 5, 5, palette.hedge);
-  oval(ctx, c[0] + 3, c[1] - 13, 5, 5, palette.hedgeDark);
-  oval(ctx, c[0], c[1] - 17, 5, 5, palette.hedgeLight);
-}
-
-function balloons(ctx: Ctx, prop: Prop, t: number) {
-  const c = at(prop.x + 0.5, prop.y + 0.5);
-  oval(ctx, c[0] + 2, c[1] + 1, 5, 2, palette.shadow);
-  box(
-    ctx,
-    prop.x + 0.42,
-    prop.y + 0.42,
-    0.16,
-    0.16,
-    0,
-    4,
-    palette.blue,
-    palette.blueShade,
-    palette.blueShade,
-  );
-  for (let i = 0; i < 3; i++) {
-    const bob = Math.sin(t * 1.8 + i + prop.x) * 1.5;
-    const bx = c[0] - 6 + i * 6;
-    const by = c[1] - 40 - (i === 1 ? 7 : 0) + bob;
-    const color = palette.balloons[(i + prop.x) % palette.balloons.length];
-    ctx.strokeStyle = palette.metalShade;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(c[0], c[1] - 4);
-    ctx.quadraticCurveTo(bx, by + 18, bx, by + 7);
-    ctx.stroke();
-    oval(ctx, bx, by, 5, 6.5, color);
-    oval(ctx, bx - 1.8, by - 2.5, 1.4, 2, 'rgba(255,255,255,0.6)');
+  for (let i = 0; i < 5; i++) {
+    const [ix, iy] = at(lerp(x, x + 0.7, (i + 0.5) / 5), y + 0.95, 17);
     poly(
       ctx,
       [
-        [bx - 1, by + 7],
-        [bx + 1, by + 7],
-        [bx, by + 6],
+        [ix - 1, iy],
+        [ix + 1, iy],
+        [ix, iy + 2.5 + (i % 2) * 1.5],
       ],
-      color,
+      palette.ice,
     );
+  }
+  box(
+    ctx,
+    x - 0.05,
+    y - 0.05,
+    0.8,
+    0.8,
+    26,
+    4,
+    palette.snowLight,
+    palette.snowShade,
+    palette.snowEdge,
+  );
+  // The torch on the corner post.
+  const torch = at(x + 0.72, y + 0.72, 20);
+  stroke(ctx, [torch, [torch[0], torch[1] - 6]], palette.woodDark, 1.6);
+  flame(ctx, torch[0], torch[1] - 6, 3, t, prop.x);
+  onPlane(ctx, at(x + 0.35, y + 0.35, 40), () =>
+    signBoard(ctx, 'TICKETS', 28, 9, {
+      board: palette.black,
+      edge: palette.stark,
+      text: palette.gold,
+    }),
+  );
+}
+
+/** A snowy log on two stumps, for sitting by the fire. */
+function bench(ctx: Ctx, prop: Prop) {
+  const x = prop.x + 0.12;
+  const y = prop.y + 0.4;
+  for (const lx of [x + 0.08, x + 0.6])
+    box(ctx, lx, y + 0.02, 0.12, 0.22, 0, 5, palette.woodLight, palette.wood, palette.woodDark);
+  box(ctx, x, y, 0.76, 0.26, 5, 6, palette.woodLight, palette.wood, palette.woodDark);
+  // The cut end of the log, its rings, and snow along the top.
+  const end = at(x + 0.76, y + 0.13, 8);
+  oval(ctx, end[0], end[1], 2.6, 3.4, palette.boneShade);
+  oval(ctx, end[0], end[1], 1.2, 1.6, palette.woodLight);
+  box(
+    ctx,
+    x + 0.03,
+    y + 0.04,
+    0.7,
+    0.18,
+    11,
+    1.5,
+    palette.snowLight,
+    palette.snow,
+    palette.snowShade,
+  );
+}
+
+/** A brazier: an iron bowl on legs, with a flickering fire in it. */
+function planter(ctx: Ctx, prop: Prop, t: number) {
+  const c = at(prop.x + 0.5, prop.y + 0.5);
+  oval(ctx, c[0] + 3, c[1] + 1, 10, 4, palette.shadow);
+  for (const dx of [-5, 0, 5])
+    stroke(
+      ctx,
+      [
+        [c[0] + dx * 0.6, c[1] - 8],
+        [c[0] + dx, c[1] + (dx === 0 ? 2 : 0)],
+      ],
+      palette.iron,
+      1.5,
+    );
+  flame(ctx, c[0] - 2, c[1] - 11, 4, t, prop.x * 3 + prop.y);
+  flame(ctx, c[0] + 2.5, c[1] - 11, 3.4, t, prop.x + prop.y * 5);
+  poly(
+    ctx,
+    [
+      [c[0] - 8, c[1] - 12],
+      [c[0] + 8, c[1] - 12],
+      [c[0] + 5, c[1] - 7],
+      [c[0] - 5, c[1] - 7],
+    ],
+    palette.iron,
+  );
+  oval(ctx, c[0], c[1] - 12, 8, 2, palette.emberShade);
+}
+
+/** Three dragon eggs on a nest of straw, atop a stone plinth, rocking now and then. */
+function balloons(ctx: Ctx, prop: Prop, t: number) {
+  const c = at(prop.x + 0.5, prop.y + 0.5);
+  oval(ctx, c[0] + 2, c[1] + 1, 9, 3.5, palette.shadow);
+  box(
+    ctx,
+    prop.x + 0.3,
+    prop.y + 0.3,
+    0.4,
+    0.4,
+    0,
+    16,
+    palette.snowLight,
+    palette.stone,
+    palette.stoneShade,
+  );
+  oval(ctx, c[0], c[1] - 17, 11, 4, palette.woodLight);
+  for (let i = 0; i < 3; i++) {
+    const rock = Math.max(0, Math.sin(t * 1.8 + i * 2 + prop.x) - 0.7) * 0.6;
+    const ex = c[0] - 6 + i * 6;
+    const ey = c[1] - 24 - (i === 1 ? 3 : 0);
+    const color = palette.eggs[(i + prop.x) % palette.eggs.length];
+    ctx.save();
+    ctx.translate(ex, ey + 6);
+    ctx.rotate(Math.sin(t * 9 + i) * rock);
+    oval(ctx, 0, -6, 4, 6, color);
+    // Scales, in a darker ring of arcs.
+    ctx.strokeStyle = palette.blackShade;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let row = 0; row < 3; row++)
+      for (let k = -1; k <= 1; k++) {
+        const sx = k * 2.2 + (row % 2) * 1.1;
+        const sy = -9 + row * 2.6;
+        ctx.moveTo(sx - 1.1, sy);
+        ctx.quadraticCurveTo(sx, sy + 1.4, sx + 1.1, sy);
+      }
+    ctx.stroke();
+    oval(ctx, -1.5, -8.5, 0.9, 1.6, palette.snowLight);
+    ctx.restore();
   }
 }
 
@@ -1174,7 +1695,7 @@ function billboard(ctx: Ctx, prop: Prop, t: number) {
   }
   onPlane(ctx, centre, () => {
     const { width, height, frame } = BILLBOARD_SIGN;
-    ctx.fillStyle = palette.purple;
+    ctx.fillStyle = palette.billboardFrame;
     ctx.beginPath();
     ctx.roundRect(
       -width / 2 - frame,
@@ -1198,7 +1719,7 @@ function billboard(ctx: Ctx, prop: Prop, t: number) {
       ctx.restore();
     }
     for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = Math.sin(t * 4 - i * 0.7) > 0 ? palette.cream : palette.goldShade;
+      ctx.fillStyle = Math.sin(t * 4 - i * 0.7) > 0 ? palette.snowLight : palette.goldShade;
       ctx.beginPath();
       ctx.arc(-width / 2 + 4 + i * ((width - 8) / 11), -height / 2 - 1.5, 1.2, 0, Math.PI * 2);
       ctx.fill();
@@ -1209,9 +1730,11 @@ function billboard(ctx: Ctx, prop: Prop, t: number) {
 /** How high the top of a bunting pole is. */
 const POLE_HEIGHT = 44;
 
+/** A tall spear planted in the snow, bound with leather, holding up the pennant lines. */
 function buntingPole(ctx: Ctx, prop: Prop) {
   const [x, y] = at(prop.x + 0.5, prop.y + 0.5);
   oval(ctx, x + 2, y + 1, 4, 1.6, palette.shadow);
+  oval(ctx, x, y, 4, 1.8, palette.snowShade);
   poly(
     ctx,
     [
@@ -1220,7 +1743,7 @@ function buntingPole(ctx: Ctx, prop: Prop) {
       [x + 1.3, y - POLE_HEIGHT],
       [x - 1.3, y - POLE_HEIGHT],
     ],
-    palette.cream,
+    palette.woodDark,
   );
   for (let z = 4; z < POLE_HEIGHT; z += 8)
     poly(
@@ -1231,12 +1754,12 @@ function buntingPole(ctx: Ctx, prop: Prop) {
         [x + 1.3, y - z - 5],
         [x - 1.3, y - z - 3],
       ],
-      palette.red,
+      palette.fur,
     );
   knob(ctx, x, y - POLE_HEIGHT - 1);
 }
 
-/** Bunting between the poles, skipping any strung outside the view. */
+/** House sigil pennants between the poles, skipping any strung outside the view. */
 export function drawBunting(ctx: Ctx, map: MidwayMap, t: number, view: Box) {
   map.bunting.forEach(([a, b], n) => {
     const p = at(a.x + 0.5, a.y + 0.5, POLE_HEIGHT - 2);
@@ -1245,16 +1768,17 @@ export function drawBunting(ctx: Ctx, map: MidwayMap, t: number, view: Box) {
     if (Math.max(p[1], q[1]) + 20 < view.top || Math.min(p[1], q[1]) > view.bottom) return;
     const sag = Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.12;
     const points: Pt[] = [];
-    const count = 12;
+    const count = 10;
     for (let i = 0; i <= count; i++) {
       const s = i / count;
       points.push([lerp(p[0], q[0], s), lerp(p[1], q[1], s) + 4 * sag * s * (1 - s)]);
     }
-    stroke(ctx, points, palette.woodDark, 0.6);
-    flags(ctx, points, t, 4, n);
+    stroke(ctx, points, palette.iron, 0.7);
+    flags(ctx, points, t, 4.5, n);
   });
 }
 
+/** The frozen ferris wheel: ice rims and ice-blue cabins, with a dragon circling it. */
 function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
   const cx = prop.x + prop.w / 2;
   const cy = prop.y + prop.h / 2;
@@ -1280,12 +1804,23 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
     stroke(ctx, [at(cx - 1.4, cy + offset), hubAt(offset), at(cx + 1.4, cy + offset)], color, 4.5);
   };
 
+  // The dragon flies a slow loop round the wheel: behind it on the far side.
+  const loop = t * 0.7;
+  const centre = hubAt(0);
+  const dragonAt: Pt = [
+    centre[0] + Math.cos(loop) * 60,
+    centre[1] - 14 + Math.sin(loop) * 22 + Math.sin(t * 2.3) * 3,
+  ];
+  const dragonDir = Math.sin(loop) > 0 ? -1 : 1;
+  const flyDragon = () => dragon(ctx, dragonAt[0], dragonAt[1], 7, dragonDir, t);
+
   const base = at(cx, cy);
   oval(ctx, base[0] + 10, base[1] + 4, 44, 14, palette.shadow);
-  legs(-spread - 0.15, palette.creamShade);
+  if (Math.sin(loop) < 0) flyDragon();
+  legs(-spread - 0.15, palette.stoneShade);
   for (const side of [-spread, spread]) {
     if (side > 0) {
-      // The cars hang between the two rims.
+      // The cabins hang between the two rims, frosted, with snow on their roofs.
       for (let i = 0; i < cars; i++) {
         const angle = turn + (i / cars) * Math.PI * 2;
         const [gx, gy] = onWheel(0, angle);
@@ -1298,7 +1833,7 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
           palette.metalShade,
           1,
         );
-        ctx.fillStyle = palette.red;
+        ctx.fillStyle = i % 2 ? palette.ice : palette.iceShade;
         ctx.beginPath();
         ctx.roundRect(gx - 5, gy + 4, 10, 8, 2);
         ctx.fill();
@@ -1310,7 +1845,7 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
             [gx + 4, gy + 1.5],
             [gx - 4, gy + 1.5],
           ],
-          palette.gold,
+          palette.snowLight,
         );
         poly(
           ctx,
@@ -1320,72 +1855,81 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
             [gx + 3.5, gy + 8.5],
             [gx - 3.5, gy + 8.5],
           ],
-          palette.cream,
+          palette.iceDark,
         );
       }
     }
     for (let i = 0; i < cars; i++) {
       const angle = turn + (i / cars) * Math.PI * 2;
-      stroke(ctx, [hubAt(side), onWheel(side, angle)], palette.cream, 1.4);
+      stroke(ctx, [hubAt(side), onWheel(side, angle)], palette.metal, 1.4);
     }
-    ring(side, radius * 0.6, palette.gold, 4);
-    ring(side, radius, side > 0 ? palette.blue : palette.blueShade, 4.5);
+    ring(side, radius * 0.6, palette.iceDeep, 4);
+    ring(side, radius, side > 0 ? palette.ice : palette.iceShade, 4.5);
   }
-  stroke(ctx, [hubAt(-spread), hubAt(spread)], palette.woodDark, 4);
+  stroke(ctx, [hubAt(-spread), hubAt(spread)], palette.iron, 4);
   const hub = hubAt(spread);
-  oval(ctx, hub[0], hub[1], 7, 7, palette.wood);
-  oval(ctx, hub[0], hub[1], 3.5, 3.5, palette.woodDark);
-  legs(spread + 0.15, palette.cream);
-  box(ctx, cx - 0.6, cy - 0.5, 1.2, 1, 0, 4, palette.creamShade, palette.cream, palette.creamShade);
+  oval(ctx, hub[0], hub[1], 7, 7, palette.metalShade);
+  oval(ctx, hub[0], hub[1], 3.5, 3.5, palette.iron);
+  legs(spread + 0.15, palette.stone);
+  box(ctx, cx - 0.6, cy - 0.5, 1.2, 1, 0, 4, palette.snowLight, palette.stone, palette.stoneShade);
+  if (Math.sin(loop) >= 0) flyDragon();
 }
 
 // ── Booths ────────────────────────────────────────────────────────────────
 
+/** Timber stalls, each with a hide awning in fire or house colours. */
 const BOOTH_SCHEMES = [
   {
-    wall: palette.gold,
-    wallShade: palette.goldShade,
-    awning: [palette.blue, palette.cream],
-    awningShade: [palette.blueShade, palette.creamShade],
+    wall: palette.woodLight,
+    wallShade: palette.wood,
+    awning: [palette.ember, palette.black],
+    awningShade: [palette.emberShade, palette.blackShade],
   },
   {
-    wall: palette.cream,
-    wallShade: palette.creamShade,
-    awning: [palette.red, palette.cream],
-    awningShade: [palette.redShade, palette.creamShade],
+    wall: palette.wood,
+    wallShade: palette.woodDark,
+    awning: [palette.fire, palette.white],
+    awningShade: [palette.fireShade, palette.whiteShade],
   },
   {
-    wall: palette.sky2,
-    wallShade: palette.blue,
-    awning: [palette.gold, palette.cream],
-    awningShade: [palette.goldShade, palette.creamShade],
+    wall: palette.woodLight,
+    wallShade: palette.wood,
+    awning: [palette.gold, palette.stark],
+    awningShade: [palette.goldShade, palette.starkShade],
   },
   {
-    wall: palette.pink,
-    wallShade: palette.pinkShade,
-    awning: [palette.red, palette.gold],
-    awningShade: [palette.redShade, palette.goldShade],
+    wall: palette.wood,
+    wallShade: palette.woodDark,
+    awning: [palette.dragon, palette.gold],
+    awningShade: [palette.dragonShade, palette.goldShade],
   },
 ] as const;
 const CLOSED_SCHEME = {
   wall: palette.closed,
   wallShade: palette.closedShade,
-  awning: [palette.closed, palette.metal],
-  awningShade: [palette.closedShade, palette.metalShade],
+  awning: [palette.ice, palette.snowLight],
+  awningShade: [palette.iceShade, palette.snowShade],
 } as const;
 
 const BOOTH_WALL = 34;
 /** How far above a booth's footprint its sign hangs. */
 export const BOOTH_SIGN_HEIGHT = BOOTH_WALL + 22;
 
-function target(ctx: Ctx, r: number) {
-  const rings = [palette.red, palette.cream, palette.red, palette.cream];
+/** A round wooden shield with an iron rim and boss, in plane-local pixels. */
+function shield(ctx: Ctx, r: number) {
+  const rings = [palette.iron, palette.wood, palette.woodLight, palette.wood];
   rings.forEach((color, i) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(0, 0, r * (1 - i / rings.length), 0, Math.PI * 2);
+    ctx.arc(0, 0, r * (1 - i * 0.1), 0, Math.PI * 2);
     ctx.fill();
   });
+  ctx.fillStyle = palette.ember;
+  ctx.fillRect(-r * 0.2, -r * 0.85, r * 0.4, r * 1.7);
+  ctx.fillStyle = palette.metal;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean) {
@@ -1400,6 +1944,11 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
 
   poly(ctx, rectPoints({ x: x0 + 0.35, y: y0 + 0.35, w: s, h: s }), palette.shadow);
   box(ctx, x0, y0, s, s, 0, wall, scheme.wall, scheme.wall, scheme.wallShade);
+  // Timber planks.
+  for (let z = 6; z < wall; z += 6) {
+    stroke(ctx, [at(x0, y1, z), at(x1, y1, z)], scheme.wallShade, 0.7);
+    stroke(ctx, [at(x1, y1, z), at(x1, y0, z)], palette.woodDark, 0.7);
+  }
 
   // A window and counter on both faces we can see.
   const windows = [
@@ -1413,22 +1962,39 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
       palette.opening,
     );
     if (open) {
+      // Carved direwolf pups for prizes, wobbling on the counter.
       for (let i = 0; i < 4; i++) {
         const p = at(lerp(a.x, b.x, (i + 0.5) / 4), lerp(a.y, b.y, (i + 0.5) / 4), 13);
         const hop = Math.sin(t * 2 + i + slot.index + side) > 0.9 ? 1.5 : 0;
-        const color = palette.balloons[(i + side + slot.index) % palette.balloons.length];
+        const color = palette.wares[(i + side + slot.index) % palette.wares.length];
         oval(ctx, p[0], p[1] - hop, 2.6, 2.6, color);
-        oval(ctx, p[0] - 1.6, p[1] - 2.4 - hop, 1, 1, color);
-        oval(ctx, p[0] + 1.6, p[1] - 2.4 - hop, 1, 1, color);
+        poly(
+          ctx,
+          [
+            [p[0] - 2.4, p[1] - 1.2 - hop],
+            [p[0] - 1.8, p[1] - 4.4 - hop],
+            [p[0] - 0.6, p[1] - 2.2 - hop],
+          ],
+          color,
+        );
+        poly(
+          ctx,
+          [
+            [p[0] + 0.6, p[1] - 2.2 - hop],
+            [p[0] + 1.8, p[1] - 4.4 - hop],
+            [p[0] + 2.4, p[1] - 1.2 - hop],
+          ],
+          color,
+        );
       }
     } else {
-      // Shutters down.
+      // Shutters down, frosted over.
       for (let i = 0; i < 4; i++) {
         const z = 9 + i * 3;
         poly(
           ctx,
           [at(a.x, a.y, z), at(b.x, b.y, z), at(b.x, b.y, z + 2.2), at(a.x, a.y, z + 2.2)],
-          palette.metalShade,
+          palette.iceShade,
         );
       }
     }
@@ -1447,6 +2013,7 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
     );
   });
 
+  // Snow piled on the roof.
   box(
     ctx,
     x0 - 0.06,
@@ -1454,10 +2021,10 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
     s + 0.12,
     s + 0.12,
     wall,
-    3,
-    scheme.wall,
-    scheme.wallShade,
-    scheme.wallShade,
+    4,
+    palette.snowLight,
+    palette.snow,
+    palette.snowShade,
   );
 
   // Striped awnings over each window.
@@ -1509,6 +2076,30 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
     2.5,
     scheme.awning,
   );
+  // Icicles along the front awning's edge.
+  for (let i = 0; i < strips; i++) {
+    const [ix, iy] = at(lerp(x0, x1, (i + 0.5) / strips), y1 + 0.06 + reach, wall - 8);
+    poly(
+      ctx,
+      [
+        [ix - 1, iy + 2],
+        [ix + 1, iy + 2],
+        [ix, iy + 5 + (i % 3)],
+      ],
+      palette.ice,
+    );
+  }
+
+  // A torch on the front corner, which blazes up when the player is in reach.
+  const torch = at(x1 + 0.08, y1 + 0.08, wall - 4);
+  stroke(ctx, [torch, [torch[0], torch[1] - 8]], palette.woodDark, 2);
+  oval(ctx, torch[0], torch[1] - 8, 2, 1.2, palette.iron);
+  if (glow) {
+    oval(ctx, torch[0], torch[1] - 13, 11, 11, palette.glow);
+    flame(ctx, torch[0], torch[1] - 8.5, 4.5, t, slot.index);
+  } else if (open) {
+    flame(ctx, torch[0], torch[1] - 8.5, 2.6, t, slot.index);
+  }
 
   // The sign on the roof, with the game's name on it.
   const signAt = at(x0 + s / 2, y0 + s / 2, BOOTH_SIGN_HEIGHT - 6);
@@ -1519,7 +2110,7 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
     if (open) {
       ctx.save();
       ctx.translate(0, -18);
-      target(ctx, 9);
+      shield(ctx, 9);
       ctx.restore();
     }
     signBoard(
@@ -1528,13 +2119,13 @@ function booth(ctx: Ctx, slot: BoothSlot, name: string, t: number, glow: boolean
       60,
       16,
       open
-        ? { board: palette.cream, edge: palette.red, text: palette.red }
-        : { board: palette.metal, edge: palette.closedShade, text: palette.closedShade },
+        ? { board: palette.board, edge: palette.ember, text: palette.gold }
+        : { board: palette.ice, edge: palette.closedShade, text: palette.closedShade },
       glow,
     );
     if (open) {
       for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = Math.sin(t * 5 + i * 1.3) > -0.2 ? palette.gold : palette.goldShade;
+        ctx.fillStyle = Math.sin(t * 5 + i * 1.3) > -0.2 ? palette.fire : palette.emberShade;
         ctx.beginPath();
         ctx.arc(-28 + i * (56 / 7), -10, 1.2, 0, Math.PI * 2);
         ctx.fill();
@@ -1559,7 +2150,7 @@ export function boothBounds(slot: BoothSlot): Box {
 }
 
 const PROP_HEIGHTS: Record<Prop['kind'], number> = {
-  'big-top': 100,
+  'big-top': 110,
   'round-tent': 80,
   'peaked-tent': 56,
   'ferris-wheel': 150,
@@ -1593,26 +2184,50 @@ export function propBounds(prop: Prop): Box {
 export interface Look {
   skin: string;
   hair: string;
-  shirt: string;
+  /** The cloak over everything: Night's Watch black, Stark grey or Wildling brown. */
+  cloak: string;
+  fur: string;
+  tunic: string;
   pants: string;
-  cap?: string;
+  hood?: string;
+  /** A White Walker: ice-pale, with glowing blue eyes. */
+  walker?: boolean;
 }
 
+/** Which visitor, out of every nine, is a White Walker. */
+const WHITE_WALKER = 8;
+
+const WHITE_WALKER_LOOK: Look = {
+  skin: palette.ice,
+  hair: palette.snowLight,
+  cloak: palette.iceDark,
+  fur: palette.iceShade,
+  tunic: palette.iceShade,
+  pants: palette.iceDark,
+  walker: true,
+};
+
 export function visitorLook(n: number): Look {
+  if (n % 9 === WHITE_WALKER) return WHITE_WALKER_LOOK;
   return {
     skin: palette.skins[n % palette.skins.length],
     hair: palette.hairs[(n * 3 + 1) % palette.hairs.length],
-    shirt: palette.shirts[(n * 2 + 1) % palette.shirts.length],
+    cloak: palette.cloaks[(n * 2 + 1) % palette.cloaks.length],
+    fur: palette.furs[n % palette.furs.length],
+    tunic: palette.cloaks[(n * 2 + 3) % palette.cloaks.length],
     pants: palette.pants[n % palette.pants.length],
+    hood: n % 3 === 0 ? palette.furs[(n + 1) % palette.furs.length] : undefined,
   };
 }
 
+/** The player, in the black cloak of the Night's Watch. */
 export const PLAYER_LOOK: Look = {
   skin: palette.skins[0],
-  hair: palette.hairs[2],
-  shirt: palette.red,
-  pants: palette.pants[0],
-  cap: palette.gold,
+  hair: palette.hairs[1],
+  cloak: palette.black,
+  fur: palette.blackShade,
+  tunic: palette.blackShade,
+  pants: palette.black,
 };
 
 export function drawWalker(ctx: Ctx, walker: Walker, look: Look, player = false, t = 0) {
@@ -1629,7 +2244,7 @@ export function drawWalker(ctx: Ctx, walker: Walker, look: Look, player = false,
 
 // ── The gate ──────────────────────────────────────────────────────────────
 
-const ARCH_HEIGHT = 58;
+const ARCH_HEIGHT = 66;
 const ARCH_LEFT = -0.45;
 const ARCH_RIGHT = 2.2;
 
@@ -1637,51 +2252,92 @@ export function archBounds(map: MidwayMap): Box {
   const y = map.height - 1;
   const left = toScreen(map.avenueX + ARCH_LEFT - 0.6, y + 0.3);
   const right = toScreen(map.avenueX + ARCH_RIGHT + 0.8, y - 0.3);
-  return { left: left.x, right: right.x, top: right.y - ARCH_HEIGHT - 26, bottom: left.y };
+  return { left: left.x, right: right.x, top: right.y - ARCH_HEIGHT - 40, bottom: left.y };
 }
 
+/** The gate in the Wall: towering blocks of ice, a lintel hung with icicles, and the sign. */
 export function drawArch(ctx: Ctx, map: MidwayMap, t: number) {
   const y = map.height - 0.75;
   const left = map.avenueX + ARCH_LEFT;
   const right = map.avenueX + ARCH_RIGHT;
-  for (const px of [left, right])
+  for (const px of [left, right]) {
     box(
       ctx,
-      px,
-      y - 0.15,
-      0.26,
-      0.26,
+      px - 0.1,
+      y - 0.2,
+      0.46,
+      0.4,
       0,
       ARCH_HEIGHT,
-      palette.woodLight,
-      palette.wood,
-      palette.woodDark,
+      palette.snowLight,
+      palette.ice,
+      palette.iceShade,
     );
-  const centre = at((left + right + 0.26) / 2, y, ARCH_HEIGHT + 2);
+    // Cracks in the ice.
+    stroke(
+      ctx,
+      [at(px, y + 0.2, 12), at(px + 0.15, y + 0.2, 24), at(px + 0.08, y + 0.2, 38)],
+      palette.iceShade,
+      0.8,
+    );
+    stroke(
+      ctx,
+      [at(px + 0.36, y + 0.1, 30), at(px + 0.36, y - 0.05, 44), at(px + 0.36, y + 0.02, 52)],
+      palette.iceDark,
+      0.8,
+    );
+  }
+  const x0 = left - 0.1;
+  const x1 = right + 0.36;
+  box(
+    ctx,
+    x0,
+    y - 0.2,
+    x1 - x0,
+    0.4,
+    ARCH_HEIGHT - 16,
+    16,
+    palette.snowLight,
+    palette.ice,
+    palette.iceShade,
+  );
+  for (let i = 0; i < 16; i++) {
+    const [ix, iy] = at(lerp(x0, x1, (i + 0.5) / 16), y + 0.2, ARCH_HEIGHT - 16);
+    poly(
+      ctx,
+      [
+        [ix - 1.6, iy],
+        [ix + 1.6, iy],
+        [ix, iy + 4 + hash(i, 9) * 6],
+      ],
+      palette.ice,
+    );
+  }
+  const centre = at((left + right + 0.26) / 2, y + 0.2, ARCH_HEIGHT - 4);
   onPlane(ctx, centre, () => {
-    ctx.fillStyle = palette.gold;
+    // A white direwolf on Stark grey, above the sign.
+    ctx.fillStyle = palette.stark;
     ctx.beginPath();
-    ctx.ellipse(0, -10, 18, 14, 0, Math.PI, Math.PI * 2);
+    ctx.arc(0, -20, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = palette.red;
-    ctx.beginPath();
-    ctx.ellipse(0, -10, 12, 9, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    signBoard(ctx, "NIKITA'S CARNIVAL", 92, 20, {
-      board: palette.wood,
-      edge: palette.woodDark,
-      text: palette.gold,
+    wolfHead(ctx, -1, -18, 4.6, palette.white);
+    signBoard(ctx, 'WINTERFELL CARNIVAL', 104, 20, {
+      board: palette.black,
+      edge: palette.ember,
+      text: palette.fire,
     });
     for (let i = 0; i < 14; i++) {
-      ctx.fillStyle = Math.sin(t * 5 - i * 0.8) > 0 ? palette.cream : palette.goldShade;
+      ctx.fillStyle = Math.sin(t * 5 - i * 0.8) > 0 ? palette.fire : palette.emberShade;
       ctx.beginPath();
-      ctx.arc(-44 + i * (88 / 13), 13.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(-48 + i * (96 / 13), 13.5, 1.3, 0, Math.PI * 2);
       ctx.fill();
     }
   });
-  for (const px of [left, right]) {
-    const top = at(px + 0.13, y - 0.02, ARCH_HEIGHT);
-    flag(ctx, top[0], top[1], t + px, palette.red);
+  // A torch and a Night's Watch banner on top of each block.
+  for (const [n, px] of [left, right].entries()) {
+    const top = at(px + 0.13, y, ARCH_HEIGHT);
+    flame(ctx, top[0] + 6, top[1] - 1, 4, t, n * 3);
+    flag(ctx, top[0] - 4, top[1], t + px, palette.black, 1.2);
   }
 }
 
@@ -1694,17 +2350,18 @@ export interface Cloud {
   speed: number;
 }
 
+/** A long, low snow cloud with a darker belly. */
 export function drawCloud(ctx: Ctx, x: number, y: number, size: number) {
   ctx.fillStyle = palette.cloud;
   ctx.beginPath();
-  ctx.roundRect(x - 30 * size, y - 8 * size, 60 * size, 12 * size, 6 * size);
-  ctx.arc(x - 14 * size, y - 8 * size, 11 * size, 0, Math.PI * 2);
-  ctx.arc(x + 4 * size, y - 13 * size, 15 * size, 0, Math.PI * 2);
-  ctx.arc(x + 20 * size, y - 6 * size, 9 * size, 0, Math.PI * 2);
+  ctx.roundRect(x - 36 * size, y - 7 * size, 72 * size, 11 * size, 5 * size);
+  ctx.arc(x - 18 * size, y - 7 * size, 9 * size, 0, Math.PI * 2);
+  ctx.arc(x + 2 * size, y - 10 * size, 12 * size, 0, Math.PI * 2);
+  ctx.arc(x + 20 * size, y - 6 * size, 8 * size, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = palette.cloudShade;
   ctx.beginPath();
-  ctx.roundRect(x - 30 * size, y, 60 * size, 4 * size, 2 * size);
+  ctx.roundRect(x - 36 * size, y - 1 * size, 72 * size, 5 * size, 2.5 * size);
   ctx.fill();
 }
 
@@ -1715,21 +2372,68 @@ export interface Floater {
   color: string;
 }
 
-/** Balloons someone let go of, drifting up into the sky. */
+/** Ravens taking off from the midway, flying up and away with messages. */
 export function drawFloaters(ctx: Ctx, floaters: readonly Floater[]) {
   for (const f of floaters) {
     ctx.globalAlpha = Math.max(0, Math.min(1, 6 - f.age));
-    const sway = Math.sin(f.age * 2) * 3;
-    ctx.strokeStyle = palette.metalShade;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(f.x + sway, f.y + 7);
-    ctx.quadraticCurveTo(f.x + sway - 3, f.y + 13, f.x + sway, f.y + 18);
-    ctx.stroke();
-    oval(ctx, f.x + sway, f.y, 5, 6.5, f.color);
-    oval(ctx, f.x + sway - 1.8, f.y - 2.5, 1.4, 2, 'rgba(255,255,255,0.6)');
+    const x = f.x + Math.sin(f.age * 2) * 3 + f.age * 6;
+    const beat = Math.sin(f.age * 14) * 4;
+    poly(
+      ctx,
+      [
+        [x - 1, f.y],
+        [x - 8, f.y - 2 - beat],
+        [x - 3, f.y + 1],
+      ],
+      f.color,
+    );
+    poly(
+      ctx,
+      [
+        [x + 1, f.y],
+        [x + 8, f.y - 2 - beat],
+        [x + 3, f.y + 1],
+      ],
+      f.color,
+    );
+    oval(ctx, x, f.y + 0.5, 3, 1.8, f.color);
+    oval(ctx, x + 2.6, f.y - 0.6, 1.4, 1.3, f.color);
+    poly(
+      ctx,
+      [
+        [x - 2.5, f.y + 0.5],
+        [x - 5, f.y + 2.5],
+        [x - 4.5, f.y - 0.5],
+      ],
+      f.color,
+    );
   }
   ctx.globalAlpha = 1;
+}
+
+/** How many flakes of snow fall over the midway. */
+const SNOWFLAKES = 140;
+
+/**
+ * Snow falling over the whole view, `width` by `height` screen pixels. Each
+ * flake's place comes from `hash`, and `t` moves it, so nothing is allocated
+ * from frame to frame.
+ */
+export function drawSnow(ctx: Ctx, t: number, width: number, height: number) {
+  const w = width + 20;
+  const h = height + 20;
+  ctx.fillStyle = palette.snowfall;
+  ctx.beginPath();
+  for (let i = 0; i < SNOWFLAKES; i++) {
+    const fall = 14 + hash(i, 4) * 26;
+    const drift = 6 + hash(i, 3) * 10;
+    const x = (((hash(i, 1) * w + t * drift + Math.sin(t * 0.9 + i) * 8) % w) + w) % w;
+    const y = (hash(i, 2) * h + t * fall) % h;
+    const r = 0.8 + hash(i, 5) * 1.6;
+    ctx.moveTo(x - 10 + r, y - 10);
+    ctx.arc(x - 10, y - 10, r, 0, Math.PI * 2);
+  }
+  ctx.fill();
 }
 
 // ── Everything else ───────────────────────────────────────────────────────
@@ -1749,7 +2453,7 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number) {
         34,
         colors,
         t,
-        prop.variant % 2 ? palette.blue : palette.gold,
+        prop.variant % 2 ? palette.dragon : palette.stark,
       );
     }
     case 'peaked-tent':
@@ -1763,11 +2467,11 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number) {
     case 'cart':
       return cart(ctx, prop, t);
     case 'ticket-booth':
-      return ticketBooth(ctx, prop);
+      return ticketBooth(ctx, prop, t);
     case 'bench':
       return bench(ctx, prop);
     case 'planter':
-      return planter(ctx, prop);
+      return planter(ctx, prop, t);
     case 'balloons':
       return balloons(ctx, prop, t);
     case 'bunting-pole':
