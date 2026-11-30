@@ -496,8 +496,7 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
 
   // Snowy pines out in the field behind the midway, and the odd weirwood.
   for (let i = 0; i < map.width; i += 2) {
-    const x = i + 0.5 + hash(i, 1) * 0.6;
-    const y = -1.4 - hash(i, 2);
+    const { x, y } = backRowTree(i);
     if (i % 8 === 4) weirwood(ctx, x, y);
     else tree(ctx, x, y);
   }
@@ -511,6 +510,74 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
   return { canvas, scale };
+}
+
+/** Where the `i`th tree in the row behind the midway stands. */
+function backRowTree(i: number): Point {
+  return { x: i + 0.5 + hash(i, 1) * 0.6, y: -1.4 - hash(i, 2) };
+}
+
+/** The first weirwood behind the midway, where the three-eyed raven perches. */
+const RAVEN_TREE = backRowTree(4);
+
+/** The screen box the raven is drawn in. */
+export function ravenBounds(): Box {
+  const [px, py] = at(RAVEN_TREE.x, RAVEN_TREE.y);
+  return { left: px - 10, right: px + 14, top: py - 58, bottom: py - 40 };
+}
+
+/** A raven on the weirwood's canopy, whose third eye opens for a moment now and then. */
+export function drawRaven(ctx: Ctx, t: number) {
+  const [px, py] = at(RAVEN_TREE.x, RAVEN_TREE.y);
+  const x = px + 2;
+  const y = py - 47;
+  const color = palette.ravens[0];
+  poly(
+    ctx,
+    [
+      [x - 2, y],
+      [x - 7, y + 2.5],
+      [x - 6, y - 0.5],
+    ],
+    color,
+  );
+  oval(ctx, x, y, 4, 2.6, color);
+  oval(ctx, x + 3.4, y - 3, 2.4, 2.2, color);
+  poly(
+    ctx,
+    [
+      [x + 5.4, y - 3.6],
+      [x + 8.2, y - 2.6],
+      [x + 5.4, y - 2],
+    ],
+    palette.iron,
+  );
+  oval(ctx, x + 4.2, y - 3.2, 0.5, 0.5, palette.ink);
+  stroke(
+    ctx,
+    [
+      [x - 1, y + 2.4],
+      [x - 1, y + 4],
+    ],
+    palette.iron,
+    0.6,
+  );
+  // The third eye, on its brow: open for a moment every five seconds or so.
+  const open = t % 5.3 < 0.7;
+  if (open) {
+    oval(ctx, x + 3.4, y - 4.6, 1.6, 1.4, palette.glow);
+    oval(ctx, x + 3.4, y - 4.6, 0.8, 0.8, palette.gold);
+  } else {
+    stroke(
+      ctx,
+      [
+        [x + 2.8, y - 4.6],
+        [x + 4, y - 4.6],
+      ],
+      palette.iron,
+      0.5,
+    );
+  }
 }
 
 /** A snowy pine: three tiers of branches, each with snow on top. */
@@ -1369,8 +1436,8 @@ function person(
   }
 }
 
-/** What each cart sells, by its kind in CART_KINDS. */
-const CART_SIGNS = ['CHESTNUTS', 'MULLED WINE', 'CHESTNUTS', 'MULLED WINE'] as const;
+/** What each cart sells, by its kind in CART_KINDS: food from the North, and from Hot Pie. */
+const CART_SIGNS = ['LEMON CAKES', 'MULLED WINE', 'ROAST CHESTNUTS', "HOT PIE'S BREAD"] as const;
 
 /** A steam puff rising from (x, y), looping with `t`. */
 function steam(ctx: Ctx, x: number, y: number, t: number, seed: number) {
@@ -1454,7 +1521,7 @@ function cart(ctx: Ctx, prop: Prop, t: number) {
   // A little sign above it all.
   const sign = at(prop.x + 0.5, prop.y + 0.5, 42);
   onPlane(ctx, sign, () =>
-    signBoard(ctx, CART_SIGNS[kind], 30, 9, {
+    signBoard(ctx, CART_SIGNS[kind], 36, 9, {
       board: palette.board,
       edge: palette.woodLight,
       text: palette.gold,
@@ -1520,7 +1587,7 @@ function ticketBooth(ctx: Ctx, prop: Prop, t: number) {
   stroke(ctx, [torch, [torch[0], torch[1] - 6]], palette.woodDark, 1.6);
   flame(ctx, torch[0], torch[1] - 6, 3, t, prop.x);
   onPlane(ctx, at(x + 0.35, y + 0.35, 40), () =>
-    signBoard(ctx, 'TICKETS', 28, 9, {
+    signBoard(ctx, "NIGHT'S WATCH", 40, 9, {
       board: palette.black,
       edge: palette.stark,
       text: palette.gold,
@@ -1778,8 +1845,89 @@ export function drawBunting(ctx: Ctx, map: MidwayMap, t: number, view: Box) {
   });
 }
 
+/** What the dragon circling the ferris wheel is up to, with times in seconds. */
+export interface DragonScene {
+  /** When the dragon breathes fire, from and to. */
+  fireFrom: number;
+  fireTo: number;
+  /** A long plume of fire, rather than a short burst. */
+  plume: boolean;
+  /** When the dragon swoops low over the midway, from and to. */
+  swoopFrom: number;
+  swoopTo: number;
+  /** Reduced motion: the dragon breathes fire, but never swoops. */
+  calm: boolean;
+}
+
+export function createDragonScene(calm: boolean): DragonScene {
+  return { fireFrom: 0, fireTo: 0, plume: false, swoopFrom: 0, swoopTo: 0, calm };
+}
+
+export interface DragonPose {
+  x: number;
+  y: number;
+  size: number;
+  dir: number;
+  /** Behind the wheel, on the far side of its loop. */
+  behind: boolean;
+  /** How low it has swooped, from 0 to 1. */
+  swoop: number;
+}
+
+/** How far, in world pixels, the dragon drops when it swoops. */
+const SWOOP_DROP = 120;
+const POSE: DragonPose = { x: 0, y: 0, size: 7, dir: 1, behind: false, swoop: 0 };
+
+/** Where the dragon is at `t`, in world pixels. Reuses one object, so read it straight away. */
+export function dragonPose(prop: Prop, t: number, scene?: DragonScene): DragonPose {
+  const loop = t * 0.7;
+  const [hx, hy] = at(prop.x + prop.w / 2, prop.y + prop.h / 2, 76);
+  const swooping = scene && !scene.calm && t >= scene.swoopFrom && t < scene.swoopTo;
+  const swoop = swooping
+    ? Math.sin((Math.PI * (t - scene.swoopFrom)) / (scene.swoopTo - scene.swoopFrom))
+    : 0;
+  POSE.x = hx + Math.cos(loop) * 60;
+  POSE.y = hy - 14 + Math.sin(loop) * 22 + Math.sin(t * 2.3) * 3 + swoop * SWOOP_DROP;
+  POSE.size = 7 + swoop * 5;
+  POSE.dir = Math.sin(loop) > 0 ? -1 : 1;
+  POSE.behind = Math.sin(loop) < 0;
+  POSE.swoop = swoop;
+  return POSE;
+}
+
+/** A plume of fire from the dragon's mouth, growing in and dying away. */
+function breath(ctx: Ctx, pose: DragonPose, t: number, scene: DragonScene) {
+  if (t < scene.fireFrom || t >= scene.fireTo) return;
+  const age = t - scene.fireFrom;
+  const left = scene.fireTo - t;
+  const grow = Math.min(1, age / 0.3) * Math.min(1, left / 0.4);
+  const length = (scene.plume ? 80 : 30) * grow;
+  const mx = pose.x + pose.dir * pose.size * 1.6;
+  const my = pose.y - pose.size * 0.45;
+  for (let i = 0; i < 10; i++) {
+    const d = ((i + 1) / 10) * length;
+    const x = mx + pose.dir * d * 0.9;
+    const y = my + d * 0.45 + Math.sin(t * 19 + i) * d * 0.05;
+    const r = 1.5 + d * 0.13 + Math.sin(t * 23 + i * 2) * 0.6;
+    oval(ctx, x, y, r, r * 0.8, palette.ember);
+    oval(ctx, x, y, r * 0.65, r * 0.55, palette.fire);
+    if (i < 6) oval(ctx, x, y, r * 0.3, r * 0.3, palette.gold);
+  }
+}
+
+function flyDragon(ctx: Ctx, pose: DragonPose, t: number, scene?: DragonScene) {
+  dragon(ctx, pose.x, pose.y, pose.size, pose.dir, t);
+  if (scene) breath(ctx, pose, t, scene);
+}
+
+/** The dragon while it swoops low, drawn over everything on the midway. */
+export function drawSwoopingDragon(ctx: Ctx, prop: Prop, t: number, scene: DragonScene) {
+  const pose = dragonPose(prop, t, scene);
+  if (pose.swoop > 0) flyDragon(ctx, pose, t, scene);
+}
+
 /** The frozen ferris wheel: ice rims and ice-blue cabins, with a dragon circling it. */
-function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
+function ferrisWheel(ctx: Ctx, prop: Prop, t: number, scene?: DragonScene) {
   const cx = prop.x + prop.w / 2;
   const cy = prop.y + prop.h / 2;
   const radius = 60;
@@ -1805,18 +1953,16 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
   };
 
   // The dragon flies a slow loop round the wheel: behind it on the far side.
-  const loop = t * 0.7;
-  const centre = hubAt(0);
-  const dragonAt: Pt = [
-    centre[0] + Math.cos(loop) * 60,
-    centre[1] - 14 + Math.sin(loop) * 22 + Math.sin(t * 2.3) * 3,
-  ];
-  const dragonDir = Math.sin(loop) > 0 ? -1 : 1;
-  const flyDragon = () => dragon(ctx, dragonAt[0], dragonAt[1], 7, dragonDir, t);
+  // While it swoops, drawSwoopingDragon draws it over everything instead.
+  const pose = dragonPose(prop, t, scene);
+  const fly = () => {
+    if (pose.swoop === 0) flyDragon(ctx, pose, t, scene);
+  };
 
   const base = at(cx, cy);
   oval(ctx, base[0] + 10, base[1] + 4, 44, 14, palette.shadow);
-  if (Math.sin(loop) < 0) flyDragon();
+  const behind = pose.behind;
+  if (behind) fly();
   legs(-spread - 0.15, palette.stoneShade);
   for (const side of [-spread, spread]) {
     if (side > 0) {
@@ -1872,7 +2018,7 @@ function ferrisWheel(ctx: Ctx, prop: Prop, t: number) {
   oval(ctx, hub[0], hub[1], 3.5, 3.5, palette.iron);
   legs(spread + 0.15, palette.stone);
   box(ctx, cx - 0.6, cy - 0.5, 1.2, 1, 0, 4, palette.snowLight, palette.stone, palette.stoneShade);
-  if (Math.sin(loop) >= 0) flyDragon();
+  if (!behind) fly();
 }
 
 // ── Booths ────────────────────────────────────────────────────────────────
@@ -2242,6 +2388,73 @@ export function drawWalker(ctx: Ctx, walker: Walker, look: Look, player = false,
   });
 }
 
+const GHOST_LEGS = [-4, -2.5, 3, 4.5] as const;
+
+/** How long, in seconds, Ghost takes to pad along the front hedge. */
+export const GHOST_WALK = 14;
+
+/**
+ * Ghost, Jon Snow's white direwolf with red eyes, padding along the front of
+ * the hedge. `progress` runs from 0 to 1 along the walk; when `calm`, he sits
+ * still part of the way along and fades in and out instead.
+ */
+export function drawGhost(ctx: Ctx, map: MidwayMap, progress: number, t: number, calm: boolean) {
+  const along = calm ? 0.3 : progress;
+  const [x, y] = at(lerp(1, map.width - 1, along), map.height + 0.35);
+  ctx.globalAlpha = Math.min(1, progress * 12, (1 - progress) * 12);
+  oval(ctx, x, y, 8, 2.5, palette.shadow);
+  const step = calm ? 0 : Math.sin(t * 9) * 1.6;
+  for (let i = 0; i < 4; i++) {
+    const lx = GHOST_LEGS[i];
+    const swing = i % 3 === 0 ? step : -step;
+    stroke(
+      ctx,
+      [
+        [x + lx, y - 6],
+        [x + lx + swing, y],
+      ],
+      palette.ghostShade,
+      1.8,
+    );
+  }
+  // The tail, then the body and the head, which faces the way he walks.
+  stroke(
+    ctx,
+    [
+      [x - 6, y - 8],
+      [x - 10, y - 6 + step * 0.3],
+    ],
+    palette.ghost,
+    2.2,
+  );
+  oval(ctx, x, y - 8, 7, 3.4, palette.ghost);
+  oval(ctx, x + 1, y - 7, 5, 2, palette.ghostShade);
+  wolfHead(ctx, x + 7, y - 12, 3, palette.ghost);
+  oval(ctx, x + 8, y - 12.6, 0.6, 0.6, palette.ghostEyes);
+  ctx.globalAlpha = 1;
+}
+
+/** The Night King, waiting in the Wall's gate with glowing blue eyes, `alpha` faded. */
+export function drawNightKing(ctx: Ctx, map: MidwayMap, alpha: number) {
+  if (alpha <= 0) return;
+  const [x, y] = at(map.avenueX + 0.95, map.height - 0.55);
+  ctx.globalAlpha = alpha;
+  oval(ctx, x, y - 20, 12, 10, palette.walkerGlow);
+  person(ctx, x, y, WHITE_WALKER_LOOK, { dir: 0 });
+  // A crown of ice.
+  for (let i = -2; i <= 2; i++)
+    poly(
+      ctx,
+      [
+        [x + i * 1.8 - 0.8, y - 24],
+        [x + i * 1.8 + 0.8, y - 24],
+        [x + i * 1.8, y - 27.5 + Math.abs(i) * 0.8],
+      ],
+      palette.ice,
+    );
+  ctx.globalAlpha = 1;
+}
+
 // ── The gate ──────────────────────────────────────────────────────────────
 
 const ARCH_HEIGHT = 66;
@@ -2332,6 +2545,13 @@ export function drawArch(ctx: Ctx, map: MidwayMap, t: number) {
       ctx.arc(-48 + i * (96 / 13), 13.5, 1.3, 0, Math.PI * 2);
       ctx.fill();
     }
+    // The Stark words, in small letters under the sign.
+    ctx.translate(0, 21);
+    signBoard(ctx, 'WINTER IS COMING', 62, 8, {
+      board: palette.black,
+      edge: palette.stark,
+      text: palette.white,
+    });
   });
   // A torch and a Night's Watch banner on top of each block.
   for (const [n, px] of [left, right].entries()) {
@@ -2419,14 +2639,23 @@ const SNOWFLAKES = 140;
  * flake's place comes from `hash`, and `t` moves it, so nothing is allocated
  * from frame to frame.
  */
-export function drawSnow(ctx: Ctx, t: number, width: number, height: number) {
+export function drawSnow(
+  ctx: Ctx,
+  t: number,
+  width: number,
+  height: number,
+  flakes = SNOWFLAKES,
+  seed = 0,
+  wind = 1,
+) {
   const w = width + 20;
   const h = height + 20;
   ctx.fillStyle = palette.snowfall;
   ctx.beginPath();
-  for (let i = 0; i < SNOWFLAKES; i++) {
-    const fall = 14 + hash(i, 4) * 26;
-    const drift = 6 + hash(i, 3) * 10;
+  for (let n = 0; n < flakes; n++) {
+    const i = n + seed;
+    const fall = (14 + hash(i, 4) * 26) * (1 + (wind - 1) * 0.3);
+    const drift = (6 + hash(i, 3) * 10) * wind;
     const x = (((hash(i, 1) * w + t * drift + Math.sin(t * 0.9 + i) * 8) % w) + w) % w;
     const y = (hash(i, 2) * h + t * fall) % h;
     const r = 0.8 + hash(i, 5) * 1.6;
@@ -2436,9 +2665,32 @@ export function drawSnow(ctx: Ctx, t: number, width: number, height: number) {
   ctx.fill();
 }
 
+/** How many more flakes a blizzard adds, and how hard its wind blows. */
+export const BLIZZARD = { flakes: 420, seed: 1000, wind: 7 };
+
+/** A banner of gold on black, centred on (x, y) in screen pixels. */
+export function drawBanner(ctx: Ctx, text: string, x: number, y: number) {
+  ctx.font = canvasFont('title', 'bold');
+  const width = ctx.measureText(text).width + 84;
+  const height = theme.font.title + 28;
+  ctx.fillStyle = palette.black;
+  ctx.strokeStyle = palette.gold;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y - height / 2, width, height, 6);
+  ctx.fill();
+  ctx.stroke();
+  wolfHead(ctx, x - width / 2 + 18, y + 2, 6, palette.white);
+  wolfHead(ctx, x + width / 2 - 18, y + 2, 6, palette.white, -1);
+  ctx.fillStyle = palette.gold;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 2);
+}
+
 // ── Everything else ───────────────────────────────────────────────────────
 
-export function drawProp(ctx: Ctx, prop: Prop, t: number) {
+export function drawProp(ctx: Ctx, prop: Prop, t: number, dragonScene?: DragonScene) {
   switch (prop.kind) {
     case 'big-top':
       return bigTop(ctx, prop, t);
@@ -2459,7 +2711,7 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number) {
     case 'peaked-tent':
       return peakedTent(ctx, prop, t);
     case 'ferris-wheel':
-      return ferrisWheel(ctx, prop, t);
+      return ferrisWheel(ctx, prop, t, dragonScene);
     case 'carousel':
       return carousel(ctx, prop, t);
     case 'wagon':

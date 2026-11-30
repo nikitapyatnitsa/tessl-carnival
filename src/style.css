@@ -99,7 +99,8 @@ body[data-view='midway'] main {
 .midway-help,
 .midway-guide,
 .midway-credit,
-.booth-card {
+.booth-card,
+.secret-note {
   position: absolute;
   margin: 0;
   border: 2px solid var(--color-accent);
@@ -206,6 +207,35 @@ kbd {
 
 .booth-card[hidden] {
   display: none;
+}
+
+.secret-note {
+  top: 16px;
+  left: 50%;
+  padding: 8px 16px;
+  transform: translateX(-50%);
+  color: var(--color-accent);
+  font-weight: bold;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.secret-note[hidden] {
+  display: none;
+}
+
+.secret-note.fading {
+  animation: secret-note 4s ease-in forwards;
+}
+
+@keyframes secret-note {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .booth-card.closed {
