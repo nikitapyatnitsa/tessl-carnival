@@ -89,6 +89,11 @@ export const palette = {
   walkerEyes: '#7fdcff',
   walkerGlow: 'rgba(127, 220, 255, 0.35)',
 
+  /** Ghost, the white direwolf, and his red eyes. */
+  ghost: '#f4f6f8',
+  ghostShade: '#cdd5dd',
+  ghostEyes: '#d1242a',
+
   skins: ['#f0d3b8', '#d9aa86', '#a8714d', '#e5bc98', '#7a4a31'],
   hairs: ['#e6e6ea', '#1a1b20', '#5a3322', '#4a3a2c', '#9a9ea6'],
   // Cloaks: Night's Watch black, Stark grey and Wildling brown.

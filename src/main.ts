@@ -1,7 +1,7 @@
 import './style.css';
 import { applyTheme, bestScore, type CarnivalGame } from './carnival';
 import { registry } from './games';
-import { startMidway } from './midway/midway';
+import { startMidway, type SecretFound } from './midway/midway';
 import type { BoothSlot } from './midway/world';
 import { carnivalLink, REPO_URL, shareLinks } from './share';
 
@@ -38,7 +38,7 @@ function renderMidway() {
         </span>
       </p>
       <nav class="midway-guide" aria-label="Booths">
-        <h2>Booths</h2>
+        <h2>Booths of the North</h2>
         <ul></ul>
       </nav>
       <div class="booth-card" aria-live="polite" hidden>
@@ -47,6 +47,7 @@ function renderMidway() {
         <p class="best"></p>
         <a class="play">Play</a>
       </div>
+      <p class="secret-note" role="status" hidden></p>
     </section>`;
 
   const link = carnivalLink(location.href);
@@ -73,19 +74,38 @@ function renderMidway() {
     card.classList.toggle('closed', booth !== undefined && !game);
     card.querySelector('h2')!.textContent = game?.name ?? 'Coming soon';
     card.querySelector('.description')!.textContent =
-      game?.description ?? 'This booth is waiting for a game. Build one and it opens here.';
+      game?.description ??
+      'This stall waits for a game, as the North waits for winter. Build one and it opens here.';
     card.querySelector('.best')!.textContent = game ? bestText(game) : '';
     const link = card.querySelector<HTMLAnchorElement>('.play')!;
     link.hidden = !game;
     if (game) link.href = `#/play/${game.id}`;
   };
 
+  const note = app.querySelector<HTMLElement>('.secret-note')!;
+  let hideNote: ReturnType<typeof setTimeout> | undefined;
+  const showSecret = ({ name, count, total, first }: SecretFound) => {
+    const tally = `Secret ${count} of ${total} found`;
+    note.textContent = first ? `${name}! ${tally}` : `${name}, again. ${tally}`;
+    note.hidden = false;
+    // Restart the fade for a secret found while the last note still shows.
+    note.classList.remove('fading');
+    void note.offsetWidth;
+    note.classList.add('fading');
+    clearTimeout(hideNote);
+    hideNote = setTimeout(() => (note.hidden = true), 4000);
+  };
+
   const midway = startMidway(app.querySelector('canvas')!, {
     games: registry.all(),
     onPlay: (gameId) => (location.hash = `#/play/${gameId}`),
     onReach: showBooth,
+    onSecret: showSecret,
   });
-  stop = midway.stop;
+  stop = () => {
+    midway.stop();
+    clearTimeout(hideNote);
+  };
 }
 
 function renderGame(game: CarnivalGame) {

@@ -1,30 +1,54 @@
 import { palette } from './palette';
 import {
   archBounds,
+  BLIZZARD,
   BOOTH_SIGN_HEIGHT,
   boothBounds,
+  createDragonScene,
+  dragonPose,
   drawArch,
+  drawBanner,
   drawBooth,
   drawBunting,
   drawCloud,
   drawFloaters,
   drawFrontHedge,
   drawField,
+  drawGhost,
   drawGroundLayer,
+  drawNightKing,
   drawProp,
+  drawRaven,
   drawSnow,
+  drawSwoopingDragon,
   drawWalker,
+  GHOST_WALK,
   groundBounds,
   HORIZON,
   label,
   PLAYER_LOOK,
   propBounds,
+  ravenBounds,
   visitorLook,
   type Box,
   type Cloud,
   type Floater,
   type GroundLayer,
 } from './render';
+import {
+  clickDragon,
+  createSecrets,
+  enterMidway,
+  foundCount,
+  pickQuote,
+  reachBooth,
+  recordSecret,
+  SECRETS,
+  secretName,
+  stepSecrets,
+  typeKey,
+  type SecretId,
+} from './secrets';
 import {
   boothInReach,
   createVisitors,
@@ -50,6 +74,17 @@ export interface MidwayOptions {
   onPlay(gameId: string): void;
   /** Called whenever the booth in reach changes. */
   onReach(booth: BoothSlot | undefined): void;
+  /** Called when the player sets off a secret, found for the first time or again. */
+  onSecret(found: SecretFound): void;
+}
+
+export interface SecretFound {
+  name: string;
+  /** How many secrets the player has found this page load, out of `total`. */
+  count: number;
+  total: number;
+  /** False when the player had already found this one. */
+  first: boolean;
 }
 
 export interface MidwayControls {
@@ -75,12 +110,29 @@ const MIN_QUALITY = 0.5;
 
 /** Where the player stood when they last left the midway, for this page load. */
 let returnTo: Point | undefined;
+/** The secrets found so far, for this page load only. */
+const secrets = createSecrets();
+let greeted = false;
+
+/** How long each scene lasts, in seconds. */
+const HODOR_TIME = 3;
+const SPEECH_TIME = 3;
+const BLIZZARD_TIME = 5;
+const NIGHT_KING_TIME = 5;
+const BANNER_TIME = 4.5;
+/** How near the player, in tiles, a visitor stands to say a line. */
+const SPEECH_REACH = 7;
 
 export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): MidwayControls {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available');
 
   const map = layoutMidway(options.games.map((g) => g.id));
+  if (!greeted) {
+    greeted = true;
+    console.log(`The North remembers. There are ${SECRETS.length} secrets on this midway.`);
+  }
+  enterMidway(secrets);
   const names = new Map(options.games.map((g) => [g.id, g.name]));
   const player = createWalker(returnTo ?? map.spawn);
   // Booths and scenery never move, so work out where each one sits once.
@@ -109,6 +161,52 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   const floaters: Floater[] = [];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let nextFloater = 2;
+
+  // The scenes, with their times in seconds on the animation clock.
+  const ferris = map.props.find((prop) => prop.kind === 'ferris-wheel');
+  const gate = { x: map.avenueX + 1, y: map.height - 0.5 };
+  const dragonScene = createDragonScene(calm);
+  let now = performance.now() / 1000;
+  let nextBreath = 20 + Math.random() * 20;
+  let nextGhost = 15 + Math.random() * 10;
+  let ghostFrom = -Infinity;
+  let nextSpeech = 8 + Math.random() * 4;
+  let speech: { visitor: number; text: string; until: number } | undefined;
+  let hodorUntil = -Infinity;
+  let blizzardFrom = -Infinity;
+  let nightKingFrom = -Infinity;
+  let bannerFrom = -Infinity;
+
+  const breathe = (seconds: number, plume = false) => {
+    dragonScene.fireFrom = now;
+    dragonScene.fireTo = now + seconds;
+    dragonScene.plume = plume;
+  };
+  const SCENES: Record<SecretId, () => void> = {
+    dracarys: () => {
+      dragonScene.swoopFrom = now;
+      dragonScene.swoopTo = now + 4;
+      dragonScene.fireFrom = now + 0.8;
+      dragonScene.fireTo = now + 3.4;
+      dragonScene.plume = true;
+    },
+    hodor: () => (hodorUntil = now + HODOR_TIME),
+    winter: () => (blizzardFrom = now),
+    'dragon-fire': () => breathe(1.6),
+    'night-king': () => (nightKingFrom = now),
+    'the-north-remembers': () => (bannerFrom = now),
+  };
+  const trigger = (id: SecretId | undefined) => {
+    if (!id) return;
+    SCENES[id]();
+    const first = recordSecret(secrets, id);
+    options.onSecret({
+      name: secretName(id),
+      count: foundCount(secrets),
+      total: SECRETS.length,
+      first,
+    });
+  };
   let inReach: BoothSlot | undefined;
   let destination: Point | undefined;
 
@@ -152,6 +250,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     target instanceof HTMLElement && target.closest('a, button, input, textarea, select') !== null;
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!event.repeat && !isControl(event.target)) trigger(typeKey(secrets, event.key));
     if (event.code in MOVE_KEYS) {
       keys.add(event.code);
       player.path = [];
@@ -187,6 +286,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       return point.x >= b.left && point.x <= b.right && point.y >= b.top && point.y <= b.bottom;
     });
 
+  const dragonAt = (point: Point) => {
+    if (!ferris) return false;
+    const pose = dragonPose(ferris, now, dragonScene);
+    return Math.hypot(point.x - pose.x, point.y - pose.y) < pose.size * 2;
+  };
+
   const walkToBooth = (booth: BoothSlot) => {
     player.path = pathToBooth(map, player, booth) ?? [];
     destination = player.path.at(-1);
@@ -194,6 +299,10 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
 
   const onPointerDown = (event: PointerEvent) => {
     const point = toWorld(event);
+    if (dragonAt(point)) {
+      trigger(clickDragon());
+      return;
+    }
     const booth = boothAt(point);
     if (!booth && billboardAt(point)) {
       window.open(DEVCON_URL, '_blank', 'noopener');
@@ -212,7 +321,8 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   };
   const onPointerMove = (event: PointerEvent) => {
     const point = toWorld(event);
-    canvas.style.cursor = boothAt(point) || billboardAt(point) ? 'pointer' : 'default';
+    canvas.style.cursor =
+      dragonAt(point) || boothAt(point) || billboardAt(point) ? 'pointer' : 'default';
   };
 
   window.addEventListener('keydown', onKeyDown);
@@ -241,6 +351,40 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     }
     floaters.splice(0, floaters.length, ...floaters.filter((f) => f.age < 6));
   };
+
+  const updateScenes = (dt: number) => {
+    nextBreath -= dt;
+    if (nextBreath <= 0) {
+      nextBreath = 20 + Math.random() * 20;
+      if (now >= dragonScene.fireTo) breathe(1.2);
+    }
+    nextGhost -= dt;
+    if (nextGhost <= 0) {
+      nextGhost = GHOST_WALK + 50 + Math.random() * 20;
+      ghostFrom = now;
+    }
+    nextSpeech -= dt;
+    if (nextSpeech <= 0) {
+      nextSpeech = 8 + Math.random() * 4;
+      const near = visitors.filter(
+        (v) => Math.hypot(v.x - player.x, v.y - player.y) <= SPEECH_REACH,
+      );
+      if (near.length > 0) {
+        const visitor = visitors.indexOf(near[Math.floor(Math.random() * near.length)]);
+        speech = { visitor, text: pickQuote(Math.random), until: now + SPEECH_TIME };
+      }
+    }
+    if (speech && now >= speech.until) speech = undefined;
+  };
+
+  /** How far into a scene of `length` seconds that started at `from` the clock is, from 0 to 1. */
+  const sceneProgress = (from: number, length: number) => {
+    const age = now - from;
+    return age >= 0 && age < length ? age / length : undefined;
+  };
+  /** Fades in over `fadeIn` and out over `fadeOut`, as shares of the scene. */
+  const fade = (progress: number, fadeIn: number, fadeOut: number) =>
+    Math.min(1, progress / fadeIn, (1 - progress) / fadeOut);
 
   const updateCamera = (dt: number) => {
     const focus = toScreen(player.x, player.y);
@@ -311,6 +455,15 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       }
     }
 
+    const ravenBox = ravenBounds();
+    if (
+      ravenBox.right > visible.left &&
+      ravenBox.left < visible.right &&
+      ravenBox.bottom > visible.top &&
+      ravenBox.top < visible.bottom
+    )
+      drawRaven(ctx, t);
+
     if (destination && player.path.length > 0) {
       const p = toScreen(Math.floor(destination.x) + 0.5, Math.floor(destination.y) + 0.5);
       const pulse = 1 + Math.sin(t * 6) * 0.15;
@@ -366,7 +519,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       const { depth, box, booth, prop, name } = item;
       const paint = booth
         ? () => drawBooth(ctx, booth, name, t, booth === inReach)
-        : () => drawProp(ctx, prop!, t);
+        : () => drawProp(ctx, prop!, t, dragonScene);
       drawables.push({ depth, box, draw: () => faded(box, depth, paint) });
     }
     drawables
@@ -375,13 +528,55 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       .forEach((d) => d.draw());
 
     drawFrontHedge(ctx, map);
+    const nightKing = sceneProgress(nightKingFrom, NIGHT_KING_TIME);
+    if (nightKing !== undefined) drawNightKing(ctx, map, fade(nightKing, 0.12, 0.25));
     if (onScreen(archBounds(map))) faded(archBounds(map), Infinity, () => drawArch(ctx, map, t));
+    const ghost = sceneProgress(ghostFrom, GHOST_WALK);
+    if (ghost !== undefined) drawGhost(ctx, map, ghost, t, calm);
+    if (ferris) drawSwoopingDragon(ctx, ferris, t, dragonScene);
     drawBunting(ctx, map, t, visible);
     drawFloaters(ctx, floaters);
 
-    // Snow falling over everything, in screen pixels.
+    // Snow falling over everything, in screen pixels, and a blizzard when winter comes.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawSnow(ctx, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
+    const blizzard = sceneProgress(blizzardFrom, BLIZZARD_TIME);
+    if (blizzard !== undefined) {
+      ctx.globalAlpha = fade(blizzard, 0.1, 0.2);
+      drawSnow(
+        ctx,
+        calm ? 0 : t,
+        canvas.clientWidth,
+        canvas.clientHeight,
+        BLIZZARD.flakes,
+        BLIZZARD.seed,
+        calm ? 1 : BLIZZARD.wind,
+      );
+      ctx.globalAlpha = 1;
+    }
+
+    // What the visitors say, over their heads.
+    const say = (index: number, text: string) => {
+      const p = toScreen(visitors[index].x, visitors[index].y);
+      if (!onScreen(walkerBox(visitors[index]))) return;
+      label(ctx, text, (p.x - cam.x) * zoom, (p.y - 40 - cam.y) * zoom);
+    };
+    if (now < hodorUntil) for (let i = 0; i < visitors.length; i++) say(i, 'Hodor!');
+    else if (speech) say(speech.visitor, speech.text);
+
+    const banner = sceneProgress(bannerFrom, BANNER_TIME);
+    if (banner !== undefined) {
+      const rise = calm ? 1 : 1 - (1 - Math.min(1, banner * 4)) ** 3;
+      const top = canvas.clientHeight * 0.3;
+      ctx.globalAlpha = Math.min(1, (1 - banner) / 0.2, calm ? banner / 0.1 : 1);
+      drawBanner(
+        ctx,
+        'The North remembers',
+        canvas.clientWidth / 2,
+        top + (canvas.clientHeight + 60 - top) * (1 - rise),
+      );
+      ctx.globalAlpha = 1;
+    }
 
     // The prompt over the booth in reach, at full resolution.
     if (inReach?.gameId) {
@@ -431,8 +626,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     if (reach !== inReach) {
       inReach = reach;
       options.onReach(reach);
+      if (reach) trigger(reachBooth(secrets, map.booths.indexOf(reach), map.booths.length));
     }
 
+    now = time / 1000;
+    trigger(stepSecrets(secrets, dt, player, gate));
+    updateScenes(dt);
     updateFloaters(dt);
     updateCamera(dt);
     draw(time / 1000);
