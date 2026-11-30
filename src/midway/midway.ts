@@ -12,6 +12,7 @@ import {
   drawField,
   drawGroundLayer,
   drawProp,
+  drawSnow,
   drawWalker,
   groundBounds,
   HORIZON,
@@ -231,7 +232,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
         x: p.x,
         y: p.y - 24,
         age: 0,
-        color: palette.balloons[Math.floor(Math.random() * palette.balloons.length)],
+        color: palette.ravens[Math.floor(Math.random() * palette.ravens.length)],
       });
     }
     for (const f of floaters) {
@@ -377,6 +378,10 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     if (onScreen(archBounds(map))) faded(archBounds(map), Infinity, () => drawArch(ctx, map, t));
     drawBunting(ctx, map, t, visible);
     drawFloaters(ctx, floaters);
+
+    // Snow falling over everything, in screen pixels.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawSnow(ctx, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
 
     // The prompt over the booth in reach, at full resolution.
     if (inReach?.gameId) {
