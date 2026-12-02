@@ -66,12 +66,12 @@ export const palette = {
 
   // Fire: torches, embers and gold, only where the eye should land.
   fire: colors.accent,
-  fireShade: '#c86f17',
+  fireShade: '#a8202b',
   ember: colors.danger,
-  emberShade: '#962715',
+  emberShade: '#c7822a',
   gold: '#e7bf52',
   goldShade: '#b88d2a',
-  glow: 'rgba(245, 155, 42, 0.28)',
+  glow: 'rgba(230, 57, 70, 0.28)',
 
   wood: colors.wood,
   woodDark: '#3f2e23',

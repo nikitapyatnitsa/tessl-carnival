@@ -1,17 +1,19 @@
 /**
  * The carnival's colours, fonts and sizes. Games draw with these rather than
- * their own values, so every booth on the midway looks like it belongs.
+ * their own values, so every booth on the midway looks like it belongs. The
+ * colours are red: a deep crimson night, red and cream awning stripes, and a
+ * bright red accent, with a warm amber for danger so it stands apart.
  */
 export const theme = {
   colors: {
-    background: '#10151d',
-    surface: '#2b3440',
-    text: '#eef2f5',
-    muted: '#9aa6b2',
-    accent: '#f59b2a',
-    danger: '#c8381f',
-    stripeA: '#5f6874',
-    stripeB: '#e4e9ee',
+    background: '#1c0a0c',
+    surface: '#3d171b',
+    text: '#fbeeee',
+    muted: '#c99ea2',
+    accent: '#e63946',
+    danger: '#ffb347',
+    stripeA: '#b3121b',
+    stripeB: '#f6e7e7',
     water: '#8cc3db',
     wood: '#5e4636',
   },
